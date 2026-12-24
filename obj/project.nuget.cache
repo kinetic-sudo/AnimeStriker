@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "viaXzR3LLIw=",
+  "success": true,
+  "projectFilePath": "/Users/kinetic/workspace/AnimeStriker/AnimeStriker.csproj",
+  "expectedPackageFiles": [
+    "/Users/kinetic/.nuget/packages/raylib-cs/7.0.1/raylib-cs.7.0.1.nupkg.sha512"
+  ],
+  "logs": []
+}
