@@ -26,7 +26,7 @@ void main() {
         float sc = smoothstep(.25, .80, vM + (noise(vB.yz * 420.0) - .5) * .55 * near * step(.02, vM)); vec3 hc = uHair.rgb * (.35 + .5 * noise(vB.yz * vec2(900, 500)) * near + .25 * (1.0 - near)); c = mix(c, hc, sc * uHair.a);
         float jaw = smoothstep(1.735, 1.705, vB.z + .25 * vB.x - .03) * smoothstep(1.60, 1.625, vB.z) * smoothstep(-.01, .05, vB.x) ; c = mix(c, uHair.rgb * .35, uBeard * jaw * (.35 + .65 * noise(vB.yz * 1400.0)));
         float h = l / max(lx, .02); vec2 g = vec2(dFdx(h), dFdy(h)); s.n = normalize(n - (g.x * dFdx(vP) + g.y * dFdy(vP)) / max(dot(dFdx(vP), dFdx(vP)), 1e-12) * .00035 * near); float pore = noise(vU * 2600.0); s.n = normalize(s.n + (vec3(noise(vU * 1900.0), noise(vU * 1900.0 + 31.0), pore) - .5) * .16 * near * (1.0 - sc));
-        s.base = c; s.f0 = vec3(.028); s.rough = mix(.52, .36, uWet * (.4 + .6 * noise(vB.zy * 22.0))) + .06 * (pore - .5) * near; s.rough = mix(s.rough, .72, sc); s.wrap = vec3(.34, .13, .08) * (1.0 - sc);
+        s.base = c; s.f0 = vec3(.028); s.rough = mix(.52, .36, uWet * (.4 + .6 * noise(vB.zy * 22.0))) + .06 * (pore - .5) * near; s.rough = mix(s.rough, .72, sc); s.wrap = vec3(.22, .11, .08) * (1.0 - sc);
         s.ao = mix(1.0, .55, smoothstep(1.66, 1.60, vB.z) * step(1.5, vB.z) * step(abs(vB.y), .12)); // under the chin and collar
         if (uFan > .5 && vB.z < .95) { s.base = mix(vec3(.02, .03, .07), vec3(.05), step(.5, fract(uNum.w * 3.7))); s.wrap = vec3(0); s.rough = .9; }
     } else if (vS <= 5) {
@@ -43,7 +43,7 @@ void main() {
         if (uFan > .5 && vS >= 4) c = mix(vec3(.02, .03, .07), vec3(.05), step(.5, fract(uNum.w * 3.7)));
         vec2 w = texture(uCloth, uv * 16.0).xy * 2.0 - 1.0; s.n = bump(s.n, vP, uv, w, .35 * near); s.base = c * (.93 + .07 * near * texture(uCloth, uv * 16.0).z); s.wrap = vec3(.06); s.f0 = vec3(.03);
         // soft creases, stronger where the cloth hangs loose
-        if (vS == 1 || vS == 4) { vec2 q = vec2(uv.x * 7.0 + uv.y * 2.0, uv.y * 4.5 + abs(uv.x) * 5.0); float f = abs(noise(q + 3.0) - .5) + .5 * abs(noise(q * 2.3 + 11.0) - .5), k = smoothstep(.02, .004, px); vec3 dx = dFdx(vP), dy = dFdy(vP), a1 = cross(dy, n), b1 = cross(n, dx); float det = dot(dx, a1); s.n = normalize(s.n - (a1 * dFdx(f) + b1 * dFdy(f)) / (abs(det) + 1e-12) * sign(det) * .030 * k); s.base *= mix(1.0, .86 + .5 * min(f, .35), k); }
+        if (vS == 1 || vS == 4) { vec2 q = vec2(uv.x * 7.0 + uv.y * 2.0, uv.y * 4.5 + abs(uv.x) * 5.0); float f = .7 * noise(q + 3.0) + .3 * noise(q * 2.1 + 11.0), k = smoothstep(.02, .004, px); vec3 dx = dFdx(vP), dy = dFdy(vP), a1 = cross(dy, n), b1 = cross(n, dx); float det = dot(dx, a1); s.n = normalize(s.n - (a1 * dFdx(f) + b1 * dFdy(f)) / (abs(det) + 1e-12) * sign(det) * .016 * k); s.base *= mix(1.0, .88 + .24 * f, k); }
         s.ao = vS == 4 ? mix(1.0, .55, smoothstep(.86, .95, vB.z)) : vS == 1 ? mix(1.0, .72, smoothstep(.17, .24, abs(vB.y)) * smoothstep(1.46, 1.34, vB.z)) : 1.0; if (!gl_FrontFacing) { s.base *= .35; s.ao = .4; }
     } else if (vS == 6 || vS == 7) {
         float so = 1.0 - edge(vB.z - .0205);
