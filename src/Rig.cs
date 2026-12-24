@@ -5,8 +5,8 @@ using static AnimeStriker.Gfx;
 namespace AnimeStriker;
 
 /// <summary>
-/// The footballers. Each is a real 3D skeleton posed by code (run, shoot, slide, dive ...) and then
-/// drawn as flat, ink-outlined, two-tone 2D shapes, so they can face any direction without sprite sheets.
+/// The footballers' movement. Each is a real 3D skeleton posed by code (run, shoot, slide, dive ...);
+/// Bones() turns that pose into the matrices that bend the Blender model.
 /// </summary>
 static class Rig
 {
@@ -96,111 +96,7 @@ static class Rig
         var n0 = J[Pel] + chest.x * -.11f + chest.z * .53f; var d0 = Dir(0, 1.1f); var d1 = Dir(-1.3f, 1.35f); Put(13, new(-.11f, 0, 1.50f), rest, n0, Axes(-d0, shL)); Put(14, new(-.13f, 0, 1.25f), rest, n0 + d0 * .25f, Axes(-d1, shL));
     }
 
+    /// <summary>Where the head ended up in the last pose given to Bones, relative to the player.</summary>
+    public static Vector3 Head => J[Hed] * Big;
     const float Big = 1.16f, Leg = 1.02f; // slightly larger than life so they read well on screen; leg length in metres
-    public static void Shadow(in Pose s)
-    {
-        Solve(s); var c = Stadium.Lit(Stadium.Sky == Sky.Night ? C(26, 72, 48) : C(38, 88, 42)); float lx = Stadium.Sky == Sky.Sunset ? -.95f : .4f, ly = Stadium.Sky == Sky.Night ? .12f : .3f; var o = s.Pos; float k = Stadium.Scale(o.Y) * Big;
-        Vector2 G(int i) => Stadium.P(o.X + (J[i].X + J[i].Z * lx) * Big, o.Y + (J[i].Y + J[i].Z * ly) * Big);
-        void L(int a, int b, float w) => Capsule(G(a), G(b), w * k * .8f, w * k * .8f, c);
-        L(Pel, Nek, .15f); L(ShA, ShA + 1, .08f); for (int i = 0; i < 2; i++) { L(HiA + i, KnA + i, .09f); L(KnA + i, AnA + i, .07f); L(AnA + i, ToA + i, .06f); L(ShA + i, ElA + i, .055f); L(ElA + i, HaA + i, .05f); } Disc(G(Hed), .15f * k, c);
-    }
-
-    public static void Draw(in Pose s, PlayerDef d, TeamDef t, bool gk, float glow = 0)
-    {
-        Solve(s); var pose = s; var b0 = Stadium.P(s.Pos.X, s.Pos.Y); float k = Stadium.Scale(s.Pos.Y) * Big; if (b0.X < -90 || b0.X > W + 90) return;
-        var kit = Stadium.Lit(gk ? t.GkKit : t.Kit); var trim = Stadium.Lit(gk ? Ink : t.Trim); var sho = Stadium.Lit(gk ? Mix(t.GkKit, Ink, .55f) : t.Shorts); var sock = Stadium.Lit(gk ? t.GkKit : t.Sock); var skin = Stadium.Lit(d.Skin); var hair = Stadium.Lit(d.HairCol); var boot = d.Number % 3 == 0 ? C(255, 90, 60) : d.Number % 3 == 1 ? C(40, 36, 54) : C(250, 250, 90); var glove = gk ? C(250, 250, 250) : skin;
-        Vector2 Q(Vector3 v) => new(b0.X + v.X * k, b0.Y - (v.Z * Stadium.CosE + v.Y * Stadium.SinE) * k); Vector2 G(int i) => Q(J[i]); float ink = MathF.Max(.8f, k * .019f); var hi = new Vector2(-.3f, -.35f);
-        if (glow > 0) for (int i = 0; i < 9; i++) { float a = Time * 3 + i * .7f, h = (Time * 1.7f + i * .37f) % 1; var p = b0 + new Vector2(MathF.Sin(a) * .5f * k * (1 - h * .5f), -h * 2.3f * k); Disc(p, (1 - h) * .34f * k * glow, A(t.Glow, .32f * (1 - h))); }
-        void Limb(int a, int b, int c, float ra, float rb, float rc, Color ca, Color cb)
-        {
-            Vector2 A0 = G(a), B0 = G(b), C0 = G(c); Capsule(A0, B0, ra * k + ink, rb * k + ink, Ink); Capsule(B0, C0, rb * k + ink, rc * k + ink, Ink);
-            Capsule(B0, C0, rb * k, rc * k, Shade(cb)); Capsule(B0 + hi * rb * k * .7f, C0 + hi * rc * k * .7f, rb * k * .68f, rc * k * .68f, cb); Capsule(A0, B0, ra * k, rb * k, Shade(ca)); Capsule(A0 + hi * ra * k * .7f, B0 + hi * rb * k * .7f, ra * k * .68f, rb * k * .68f, ca);
-        }
-        void Leg(int i)
-        {
-            Vector2 a = G(AnA + i), o = G(ToA + i), kn = G(KnA + i), hp = G(HiA + i); Capsule(a, o, .062f * k + ink, .055f * k + ink, Ink); Limb(HiA + i, KnA + i, AnA + i, .098f, .074f, .056f, skin, sock);
-            Capsule(a, o, .062f * k, .055f * k, boot); var sk = Vector2.Lerp(kn, a, .22f); Capsule(kn, sk, .07f * k, .066f * k, skin); var se = Vector2.Lerp(hp, kn, .62f); Capsule(hp, se, .118f * k + ink, .125f * k + ink, Ink); Capsule(hp, se, .118f * k, .125f * k, Shade(sho)); Capsule(hp + hi * .05f * k, se + hi * .05f * k, .09f * k, .092f * k, sho);
-        }
-        void Arm(int i)
-        {
-            Limb(ShA + i, ElA + i, HaA + i, .068f, .05f, .044f, skin, gk ? kit : skin); Disc(G(HaA + i), (gk ? .078f : .056f) * k + ink * .6f, Ink); Disc(G(HaA + i), (gk ? .078f : .056f) * k, glove); Vector2 a = G(ShA + i), b = Vector2.Lerp(a, G(ElA + i), gk ? 1 : .68f); Capsule(a, b, .078f * k + ink, .078f * k + ink, Ink); Capsule(a, b, .078f * k, .078f * k, Shade(kit)); Capsule(a + hi * .04f * k, b + hi * .04f * k, .056f * k, .056f * k, kit); if (!gk) { Disc(b, .06f * k, trim); }
-        }
-        void Torso()
-        {
-            Vector2 s0 = G(ShA), s1 = G(ShA + 1), h0 = G(HiA), h1 = G(HiA + 1), n = G(Nek), p = G(Pel); var nk = Vector2.Lerp(n, G(Hed), .4f); Capsule(n, nk, .06f * k + ink, .06f * k + ink, Ink); Capsule(n, nk, .06f * k, .06f * k, Shade(skin));
-            void Sh(float e, Color c, Vector2 o, float m) { Capsule(s0 + o, s1 + o, .085f * k * m + e, .085f * k * m + e, c); Capsule(h0 + o, h1 + o, .1f * k * m + e, .1f * k * m + e, c); Capsule(n + o, p + o, .13f * k * m + e, .125f * k * m + e, c); Quad(s0 + o, s1 + o, h1 + o, h0 + o, c); }
-            Sh(ink, Ink, default, 1); Sh(0, Shade(kit), default, 1); Sh(0, kit, hi * .055f * k, .72f); var c = (n + p) / 2; float fy = fwd.Y;
-            // sash + number
-            if (MathF.Abs(fy) > .35f && k > 26) { string num = d.Number.ToString(); Text(num, c.X, c.Y - .05f * k, .36f * k, Mix(trim, kit, 0), .5f); }
-            Capsule(Vector2.Lerp(n, s0, .5f), Vector2.Lerp(n, s1, .5f), .03f * k, .03f * k, trim);
-        }
-        void Scarf() // wrapped round the neck, with two tails that stream behind the runner
-        {
-            var n = Vector3.Lerp(J[Nek], J[Hed], .25f); var bk = -Vector3.Normalize(new Vector3(fwd.X, fwd.Y, 0) + new Vector3(1e-4f, 0, 0)); var sdv = new Vector3(-bk.Y, bk.X, 0); float fly = Math.Clamp(pose.Spd / 7, .12f, 1);
-            for (int pass = 0; pass < 2; pass++)
-            {
-                float e = pass == 0 ? ink : 0; var col = pass == 0 ? Ink : t.Glow;
-                for (int i = -1; i <= 1; i += 2) { var a = n + bk * .06f; for (int j = 1; j <= 5; j++) { float w = MathF.Sin(Time * 11 - j * 1.1f + i) * .05f * j * fly; var b = n + bk * (.06f + .17f * j * fly) + sdv * (i * .05f + w) + new Vector3(0, 0, -.13f * j * (1 - fly * .8f)); Capsule(Q(a), Q(b), .05f * k + e, .045f * k + e, col); a = b; } }
-                Capsule(Q(n - sdv * .07f), Q(n + sdv * .07f), .075f * k + e, .075f * k + e, col);
-            }
-        }
-        float D(int a, int b) => (J[a].Y + J[b].Y) / 2; Span<(float d, int id)> it = stackalloc (float, int)[6]; it[0] = (D(HiA, KnA) + .02f, 0); it[1] = (D(HiA + 1, KnA + 1) + .02f, 1); it[2] = (D(ShA, ElA), 2); it[3] = (D(ShA + 1, ElA + 1), 3); it[4] = (D(Pel, Nek), 4); it[5] = (J[Hed].Y - .32f, 5);
-        for (int i = 1; i < 6; i++) for (int j = i; j > 0 && it[j].d > it[j - 1].d; j--) (it[j], it[j - 1]) = (it[j - 1], it[j]);
-        foreach (var (_, id) in it) { if (id < 2) Leg(id); else if (id < 4) Arm(id - 2); else if (id == 4) { if (d.Gear == Gear.Scarf && fwd.Y < 0) Scarf(); Torso(); if (d.Gear == Gear.Scarf && fwd.Y >= 0) Scarf(); } else Head(Q(J[Hed]), k, ink, d, skin, hair, s); }
-    }
-
-    static void Head(Vector2 c, float k, float ink, PlayerDef d, Color skin, Color hair, in Pose s)
-    {
-        float r = .158f * k; var side = Vector3.Cross(fwd, up); float ce = Stadium.CosE, se = Stadium.SinE;
-        Vector2 Pj(Vector3 v) => c + new Vector2(v.X, -(v.Z * ce + v.Y * se)) * r; Vector3 V(float f, float sd, float u) => fwd * f + side * sd + up * u; float Near(Vector3 v) => -(v.Y * ce - v.Z * se);
-        float face = Near(fwd); var hd = Shade(hair); float wind = MathF.Sin(Time * 9 + s.Pos.Y) * .08f + s.Spd * .035f;
-        Span<(float, float, float, float)> sp = stackalloc (float, float, float, float)[14]; int n = 0; // forward, side, up, length
-        void Add(Span<(float, float, float, float)> q, float f, float sd, float u, float l) => q[n++] = (f, sd, u, l);
-        switch (d.Hair)
-        {
-            case Hair.Spiky: Add(sp, .3f, 0, 1, 1.75f); Add(sp, -.1f, .55f, .9f, 1.7f); Add(sp, -.1f, -.55f, .9f, 1.7f); Add(sp, -.6f, 0, .85f, 1.85f); Add(sp, -.7f, .6f, .35f, 1.65f); Add(sp, -.7f, -.6f, .35f, 1.65f); Add(sp, -1, 0, .15f, 1.7f); Add(sp, -.8f, .3f, -.35f, 1.4f); Add(sp, -.8f, -.3f, -.35f, 1.4f); Add(sp, .1f, .95f, .35f, 1.35f); Add(sp, .1f, -.95f, .35f, 1.35f); break;
-            case Hair.Swept: Add(sp, .5f, .5f, .9f, 1.5f); Add(sp, 0, .8f, .8f, 1.6f); Add(sp, -.4f, .5f, .8f, 1.55f); Add(sp, -.8f, 0, .5f, 1.45f); Add(sp, -.8f, .5f, 0, 1.4f); Add(sp, -.8f, -.5f, 0, 1.35f); Add(sp, .1f, -.7f, .7f, 1.25f); break;
-            case Hair.Long: Add(sp, -.8f, 0, -.7f, 2.3f); Add(sp, -.7f, .5f, -.7f, 2.1f); Add(sp, -.7f, -.5f, -.7f, 2.1f); Add(sp, -.2f, .95f, -.5f, 1.7f); Add(sp, -.2f, -.95f, -.5f, 1.7f); Add(sp, -.9f, 0, .2f, 1.4f); Add(sp, 0, .3f, 1, 1.3f); break;
-            case Hair.Tail: Add(sp, -1, 0, .45f, 2.5f); Add(sp, -1, .15f, .3f, 2.2f); Add(sp, -.3f, .4f, .9f, 1.3f); Add(sp, .1f, -.5f, .9f, 1.3f); break;
-            case Hair.Curly: for (int i = 0; i < 10; i++) { float a = i * .63f; Add(sp, MathF.Cos(a) * .7f - .3f, MathF.Sin(a) * .8f, .55f + (i % 2) * .35f, 1.2f); } break;
-        }
-        void Lock((float f, float sd, float u, float l) q, float e, Color col)
-        {
-            var dir = Vector3.Normalize(V(q.f, q.sd, q.u)); var a = Pj(dir * .45f); var tp = dir * q.l + new Vector3(0, 0, 0) - fwd * wind * (q.l - 1); var b = Pj(tp); if (d.Hair == Hair.Curly) { Disc(Pj(dir * .95f), r * .42f + e, col); return; }
-            var v = b - a; float l = v.Length(); if (l < 1) return; v /= l; var nn = new Vector2(-v.Y, v.X) * (r * .52f + e); Tri(a + nn, b + v * e * 2.4f, a - nn, col);
-        }
-        void Locks(Span<(float, float, float, float)> q, bool back)
-        {
-            for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n; i++) { var (f, sd, u, l) = q[i]; bool bk = Near(Vector3.Normalize(V(f, sd, u))) < .12f || (face > .3f && f <= .3f && u < .8f); if (bk != back) continue; Lock(q[i], pass == 0 ? ink : 0, pass == 0 ? Ink : back ? hd : hair); }
-        }
-        Locks(sp, true); bool buzz = d.Hair == Hair.Buzz; float cap = buzz ? 1.03f : 1.13f;
-        var hc = Pj(V(-.16f, 0, .16f)); var fc = Pj(V(.14f, 0, -.1f));
-        void Skull() { Disc(fc, r * .93f + ink, Ink); Disc(fc, r * .93f, Shade(skin)); Disc(fc + new Vector2(-.05f, -.05f) * r, r * .85f, skin); }
-        void Cap() { Disc(hc, r * cap + ink, Ink); Disc(hc, r * cap, hd); Disc(hc + new Vector2(-.12f, -.14f) * r, r * cap * .84f, hair); }
-        if (face > -.15f) { Cap(); Skull(); } else { Skull(); Cap(); }
-        if (face > -.35f)
-        {
-            for (int i = -1; i <= 1; i += 2)
-            {
-                var e = V(.82f, i * .42f, -.12f); float vis = Near(e); if (vis < .12f) continue; var p = Pj(e); float ew = r * .17f * Math.Clamp(.45f + face * .7f, .4f, 1), eh = r * .27f;
-                bool shut = s.Act == Act.Sad || (s.Act == Act.Cheer && MathF.Sin(s.ActT * 3 + s.Pos.X) > .2f); if (shut) { DrawLineEx(p + new Vector2(-ew, 0), p + new Vector2(ew, 0), MathF.Max(1.2f, r * .08f), Ink); continue; }
-                if (r > 9) DrawEllipse((int)p.X, (int)p.Y, ew * 1.35f, eh * 1.1f, White); DrawEllipse((int)p.X, (int)p.Y, ew, eh, Ink); if (r > 9) { Disc(p + new Vector2(0, eh * .3f), ew * .75f, d.Eye); Disc(p + new Vector2(-ew * .3f, -eh * .4f), ew * .42f, White); }
-                var q0 = Pj(V(.86f, i * .2f, .16f)); var q1 = Pj(V(.78f, i * .62f, .27f)); DrawLineEx(q0, q1, MathF.Max(1.2f, r * .09f), hd);
-            }
-            var mo = Pj(V(.9f, 0, -.58f)); if (Near(V(.9f, 0, -.58f)) > 0) { if (s.Act is Act.Cheer or Act.Kick or Act.Slide) { Disc(mo, r * .16f, C(150, 40, 50)); } else DrawLineEx(mo - new Vector2(r * .1f, 0), mo + new Vector2(r * .1f, 0), MathF.Max(1, r * .06f), C(120, 60, 60)); }
-            if (!buzz) // fringe over the forehead
-                for (int pass = 0; pass < 2; pass++) for (int i = -2; i <= 2; i++) { float o = i * .36f; Vector3 a = V(.52f, o - .24f, .8f), b = V(.52f, o + .24f, .8f), t = V(.98f, o * 1.15f + (d.Hair == Hair.Swept ? .25f : 0), .1f + MathF.Abs(i) * -.09f); if (Near(t) < -.15f) continue; float e = pass == 0 ? ink * .8f : 0; var pa = Pj(a); var pb = Pj(b); var pt = Pj(t); var m = (pa + pb + pt) / 3; Vector2 Ex(Vector2 v) => v + (e > 0 ? Vector2.Normalize(v - m + new Vector2(.001f, 0)) * e * 1.5f : default); Tri(Ex(pa), Ex(pb), Ex(pt), pass == 0 ? Ink : hair); }
-        }
-        if (d.Gear == Gear.Patch) { var e = V(.86f, .42f, -.1f); if (Near(e) > .1f) { DrawLineEx(Pj(V(.5f, -.6f, .62f)), Pj(e), MathF.Max(1, r * .12f), Ink); Disc(Pj(e), r * .3f, Ink); } }
-        if (d.Band || d.Gear == Gear.Patch) { var bc = d.Gear == Gear.Patch ? C(34, 52, 110) : C(240, 60, 60); Vector2? pr = null; for (int i = 0; i <= 14; i++) { float a = -MathF.PI + i * MathF.Tau / 14; var v = V(MathF.Cos(a) * .98f, MathF.Sin(a) * .98f, .34f); var p = Pj(v); if (Near(v) > -.05f) { if (pr is { } q) DrawLineEx(q, p, r * .24f, bc); pr = p; } else pr = null; } }
-        Locks(sp, false);
-    }
-
-    public static void Ball(Vector3 b, float spin, int spec, Color glow)
-    {
-        var p = Stadium.P(b); float r = MathF.Max(3.6f, .16f * Stadium.Scale(b.Y, b.Z)); if (spec >= 0) { for (int i = 4; i > 0; i--) Disc(p, r * (1 + i * .55f), A(glow, .2f)); }
-        Disc(p, r + MathF.Max(1.2f, r * .14f), Ink); Disc(p, r, Shade(White)); Disc(p + new Vector2(-.12f, -.14f) * r, r * .84f, White);
-        for (int i = 0; i < 3; i++) { float a = spin + i * 2.1f; var q = new Vector2(MathF.Cos(a), MathF.Sin(a * .8f + i)) * r * .5f; Disc(p + q, r * .22f, Ink); }
-    }
-    public static void BallShadow(Vector3 b) { var p = Stadium.P(b.X + b.Z * .25f, b.Y + b.Z * .1f); float r = .16f * Stadium.Scale(b.Y); DrawEllipse((int)p.X, (int)p.Y, r * 1.1f, r * .55f, C(20, 60, 40, 120)); }
 }

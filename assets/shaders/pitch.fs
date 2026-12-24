@@ -8,7 +8,7 @@ void main() {
     vec2 p = vP.xy, fw = fwidth(p); float w = max(max(fw.x, fw.y) * .7, .008), dist = length(vP - uCam); bool night = uSky > 1.5;
     // mown stripes along and across, worn patches, then blades that fade out before they can shimmer
     float a = smoothstep(-.04, .04, sin(p.x * 3.14159 / 5.0)), b = smoothstep(-.05, .05, sin((p.y + 4.0) * 3.14159 / 8.0));
-    vec3 g = mix(vec3(.235, .520, .170), vec3(.330, .625, .215), a * .75 + b * .25); g *= .93 + .14 * fbm(p * .22);
+    vec3 g = mix(vec3(.235, .520, .170), vec3(.330, .625, .215), a * .75 + b * .25); g *= .93 + .14 * (noise(p * .3) * .65 + noise(p * .9) * .35);
     vec2 wear = vec2((abs(p.x) - 45.5) / 5.0, p.y / 5.0); g = mix(g, vec3(.50, .56, .27), .30 * exp(-dot(wear, wear)) * noise(p * 3.0));
     float f1 = 1.0 - smoothstep(.02, .10, fw.y), f2 = 1.0 - smoothstep(.08, .35, fw.y), blade = noise(vec2(p.x * 46.0, p.y * 17.0)) * .6 + noise(vec2(p.x * 90.0 + p.y * 9.0, p.y * 30.0)) * .4;
     g *= 1.0 + (blade - .5) * .55 * f1; g *= 1.0 + (noise(p * vec2(7.0, 3.6)) - .5) * .20 * f2; g += vec3(.10, .12, .02) * smoothstep(.72, .88, blade) * f1;

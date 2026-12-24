@@ -150,6 +150,7 @@ static unsafe class World3D
         const float half = 38; var right = Vector3.Normalize(Vector3.Cross(sun, Vector3.UnitY)); var up = Vector3.Cross(right, sun); var o = new Vector3(focus, 0); float tx = 2 * half / ShSize, ox = MathF.Round(Vector3.Dot(o, right) / tx) * tx, oy = MathF.Round(Vector3.Dot(o, up) / tx) * tx, oz = Vector3.Dot(o, sun);
         lp[0] = new(right / half, -ox / half); lp[1] = new(up / half, -oy / half); lp[2] = new(-sun / 60, oz / 60); lp[3] = new(0, 0, 0, 1);
         foreach (var s in new[] { chr, stat, crowd, pitch, sky }) { U(s, "uVP", vp, 4); U(s, "uLP", lp, 4); U(s, "uSun", sun); U(s, "uSunC", sunC); U(s, "uShade", shadeC); U(s, "uCam", c); U(s, "uTime", Time); U(s, "uSky", (float)Stadium.Sky); }
+        U(chr, "uInk", 1.15f);
         for (int i = (int)Slot.concrete; i < pal.Length; i++) pal[i] = Vector4.One;
         var a = m.Teams[0]; var b = m.Teams[1]; Pal(Slot.concrete, C(150, 158, 182)); Pal(Slot.step, C(74, 84, 128)); Pal(Slot.wall, C(46, 52, 92)); Pal(Slot.roof, C(236, 240, 250)); Pal(Slot.under, C(150, 164, 200)); Pal(Slot.truss, C(206, 214, 234)); Pal(Slot.glass, C(86, 140, 196)); Pal(Slot.lamp, C(255, 250, 224)); Pal(Slot.led, C(20, 20, 44)); Pal(Slot.rail, C(196, 202, 220)); Pal(Slot.flag, C(240, 48, 62)); Pal(Slot.pole, C(255, 236, 120)); Pal(Slot.seat, C(36, 46, 90)); Pal(Slot.face, C(255, 206, 176)); Pal(Slot.fhair, C(56, 42, 58)); Pal(Slot.stripe, a.Kit); Pal(Slot.net, White); Pal(Slot.board, White);
         foreach (var s in new[] { stat, crowd }) { U(s, "uPal", pal, pal.Length); U(s, "uKitA", V4(a.Kit)); U(s, "uKitB", V4(b.Kit)); U(s, "uGlowA", V4(a.Glow)); U(s, "uGlowB", V4(b.Glow)); U(s, "uCheer", cheer); }
@@ -159,7 +160,7 @@ static unsafe class World3D
     static readonly Matrix4x4 I = Matrix4x4.Identity;
     static void Static(string name, Vector3 at = default, float yaw = 0, bool shadow = false) { U(stat, "uAt", new Vector4(at, yaw)); U(stat, "uPass", shadow ? 2f : 0f); DrawMesh(meshes[name], mStat, I); }
     /// <param name="pass">0 colour, 1 ink outline, 2 shadow depth</param>
-    static void Player(in Pose s, PlayerDef d, TeamDef t, bool gk, float glow, bool colour)
+    static void Player(in Pose s, PlayerDef d, TeamDef t, bool gk, float glow, bool colour, int mood = -1)
     {
         Rig.Bones(s, bones, Big); U(chr, "uBone", bones, 45); var hair = meshes["HAIR_" + d.Hair]; string g = d.Gear == Gear.Scarf ? "GEAR_Scarf" : d.Gear == Gear.Patch ? "GEAR_Patch" : null;
         void All() { DrawMesh(meshes["BODY"], mChr, I); DrawMesh(hair, mChr, I); if (g != null) DrawMesh(meshes[g], mChr, I); if (d.Band) DrawMesh(meshes["GEAR_Band"], mChr, I); }
@@ -167,6 +168,7 @@ static unsafe class World3D
         var kit = gk ? t.GkKit : t.Kit; Pal(Slot.skin, d.Skin); Pal(Slot.kit, kit); Pal(Slot.trim, gk ? Mix(kit, Ink, .75f) : t.Trim); Pal(Slot.shorts, gk ? Mix(kit, Ink, .55f) : t.Shorts); Pal(Slot.sock, gk ? kit : t.Sock); Pal(Slot.arm, gk ? kit : d.Skin); Pal(Slot.hand, gk ? C(246, 248, 252) : d.Skin);
         Pal(Slot.boot, d.Number % 3 == 0 ? C(255, 84, 52) : d.Number % 3 == 1 ? C(40, 38, 60) : C(238, 245, 80)); Pal(Slot.sole, C(236, 238, 244)); Pal(Slot.hair, d.HairCol); Pal(Slot.brow, Mix(d.HairCol, Ink, .45f)); Pal(Slot.white, White); Pal(Slot.iris, d.Eye); Pal(Slot.ink, Ink); Pal(Slot.mouth, C(150, 52, 58)); Pal(Slot.band, d.Gear == Gear.Patch ? C(34, 52, 110) : C(236, 56, 58)); Pal(Slot.scarf, t.Glow);
         U(chr, "uPal", pal, 19); U(chr, "uNum", new Vector4(d.Number >= 10 ? d.Number / 10 : -1, d.Number % 10, (int)t.El, gk ? 1 : 0)); U(chr, "uGlow", new Vector4(V3(t.Glow), glow));
+        U(chr, "uMood", (float)(mood >= 0 ? mood : s.Act switch { Act.Cheer => 2, Act.Kick or Act.Slide or Act.Header or Act.Dive => 1, Act.Sad => 3, _ => 0 }));
         U(chr, "uPass", 0f); All(); Rlgl.SetCullFace(0); U(chr, "uPass", 1f); All(); Rlgl.SetCullFace(1);
     }
     static void Ball(Vector3 b, bool colour, int spec, Color glow)
@@ -196,6 +198,15 @@ static unsafe class World3D
         Rlgl.EnableBackfaceCulling(); for (int i = 0; i < ps.Length; i++) { var p = m.All[i]; if (OnScreen(ps[i].Pos)) Player(ps[i], p.Def, p.Team, p.Gk, glow(p), true); } Ball(ball, true, spec, m.Teams[m.LastSide].Glow);
         Rlgl.DisableBackfaceCulling(); Rlgl.DisableDepthMask(); foreach (int s in new[] { -1, 1 }) { U(stat, "uBulge", new Vector4(ball, s == bulgeSide ? bulge : 0)); Static("NET", new(s * Match.HX, 0, 0), s < 0 ? MathF.PI : 0); }
         Rlgl.EnableDepthMask(); Rlgl.EnableBackfaceCulling(); Rlgl.DisableDepthTest();
+    }
+    /// <summary>A head-and-shoulders close-up painted straight onto the 2D screen.</summary>
+    /// <param name="s">half the face width in pixels</param><param name="mood">0 calm, 1 fierce, 2 shouting with joy</param>
+    public static void Bust(PlayerDef d, TeamDef t, Vector2 c, float s, int mood, bool gk, bool flip, float burn)
+    {
+        var pose = new Pose { Face = -MathF.PI / 2 + (flip ? -.42f : .42f), Mix = 1, Tilt = new(0, mood == 1 ? -.05f : 0) }; Rig.Bones(pose, bones, Big); var h = Rig.Head; float k = s / .172f;
+        vp[0] = new(2 * k / W, 0, 0, (c.X - h.X * k) * 2 / W - 1); vp[1] = new(0, 0, 2 * k / H, 1 - (c.Y + (h.Z - .03f) * k) * 2 / H); vp[2] = new(0, .004f, 0, -.985f); vp[3] = new(0, 0, 0, 1); for (int i = 0; i < 4; i++) lp[i] = new(0, 0, 0, 5);
+        U(chr, "uVP", vp, 4); U(chr, "uLP", lp, 4); U(chr, "uSun", Vector3.Normalize(new Vector3(flip ? .75f : -.75f, -.75f, .62f))); U(chr, "uSunC", new Vector3(1.05f, 1.03f, 1)); U(chr, "uShade", new Vector3(.66f, .62f, .86f)); U(chr, "uCam", new Vector3(0, -40, h.Z)); U(chr, "uSky", 0f); U(chr, "uTime", Time); U(chr, "uInk", 2.6f);
+        Rlgl.DrawRenderBatchActive(); Rlgl.EnableDepthTest(); Rlgl.EnableDepthMask(); Player(pose, d, t, gk, burn * (.55f + .25f * MathF.Sin(Time * 14)), true, mood); Rlgl.DisableDepthTest();
     }
     static bool OnScreen(Vector2 p) { if (Stadium.Depth(p.Y, 1) < 1) return false; var q = Stadium.P(p.X, p.Y, 1); float s = Stadium.Scale(p.Y) * 2.5f; return q.X > -s && q.X < W + s && q.Y > -s && q.Y < H + s; }
     static void Crowd(float cheer)
