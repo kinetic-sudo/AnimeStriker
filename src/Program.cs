@@ -8,7 +8,7 @@ SetTraceLogLevel(TraceLogLevel.Warning);
 SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.VSyncHint | ConfigFlags.HighDpiWindow | ConfigFlags.ResizableWindow);
 InitWindow(wi, hi, "Anime Striker");
 SetWindowMinSize(960, 540); SetExitKey(KeyboardKey.Null); SetTargetFPS(60);
-Gfx.LoadFont(); Stadium.Load();
+Gfx.LoadFont(); World3D.Load();
 if (args.Contains("--shots")) { Tools.Shots(args[Array.IndexOf(args, "--shots") + 1]); CloseWindow(); return; }
 Audio.Init();
 var game = new Game();

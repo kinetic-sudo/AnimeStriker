@@ -66,6 +66,36 @@ static class Rig
         float min = 9; for (int i = AnA; i < Cnt; i++) min = MathF.Min(min, J[i].Z); float want = lift + .07f; if (s.Act is Act.None or Act.Kick or Act.Cheer or Act.Sad or Act.Stagger) { float fly = run > .4f ? MathF.Abs(MathF.Cos(ph)) * .06f * run : 0; var dz = new Vector3(0, 0, want + fly - min); for (int i = 0; i < Cnt; i++) J[i] += dz; }
     }
 
+    // ---------------------------------------------------------------- skeleton -> model
+    // Where each bone starts in the Blender model, which stands upright facing +x with its arms 0.5 rad out from the body.
+    const float ArmOut = .5f; static readonly Vector3 HeadAt = new(0, 0, 1.79f), PelAt = new(0, 0, .97f);
+    static (Vector3 x, Vector3 y, Vector3 z) Axes(Vector3 z, Vector3 left) { z = Vector3.Normalize(z); var y = Vector3.Normalize(left - z * Vector3.Dot(left, z)); return (Vector3.Cross(y, z), y, z); }
+    /// <summary>Fifteen bone matrices (three rows each) that move the Blender model into this pose, in world space.</summary>
+    /// <remarks>0 hips, 1 chest, 2 head, 3-4 upper arms, 5-6 forearms, 7-8 thighs, 9-10 shins, 11-12 feet, 13-14 scarf. The first of each pair is the right-hand side.</remarks>
+    public static void Bones(in Pose s, Vector4[] m, float big)
+    {
+        Solve(s); var at = new Vector3(s.Pos, 0); var Y = Vector3.UnitY; var Z = Vector3.UnitZ; var hipL = J[HiA + 1] - J[HiA]; var shL = J[ShA + 1] - J[ShA];
+        void Put(int b, Vector3 from, (Vector3 x, Vector3 y, Vector3 z) p, Vector3 to, (Vector3 x, Vector3 y, Vector3 z) q)
+        {
+            Vector3 R(Vector3 e) => q.x * Vector3.Dot(p.x, e) + q.y * Vector3.Dot(p.y, e) + q.z * Vector3.Dot(p.z, e); Vector3 a = R(Vector3.UnitX), c = R(Y), d = R(Z), t = to - (a * from.X + c * from.Y + d * from.Z);
+            m[b * 3] = new(a.X * big, c.X * big, d.X * big, t.X * big + at.X); m[b * 3 + 1] = new(a.Y * big, c.Y * big, d.Y * big, t.Y * big + at.Y); m[b * 3 + 2] = new(a.Z * big, c.Z * big, d.Z * big, t.Z * big + at.Z);
+        }
+        var rest = Axes(Z, Y); var spine = Vector3.Normalize(J[Nek] - J[Pel]); var legs = Vector3.Normalize(J[HiA] + J[HiA + 1] - J[KnA] - J[KnA + 1] + new Vector3(0, 0, 1e-3f)); var chest = Axes(spine, shL);
+        Put(0, PelAt, rest, J[Pel], Axes(spine * .65f + legs * .35f, hipL)); Put(1, PelAt, rest, J[Pel], chest); Put(2, HeadAt, rest, J[Hed], Axes(up, Vector3.Cross(up, fwd)));
+        for (int i = 0; i < 2; i++)
+        {
+            float sd = i == 0 ? -1 : 1; var d = new Vector3(0, sd * MathF.Sin(ArmOut), -MathF.Cos(ArmOut)); var sh = new Vector3(0, sd * .215f, 1.47f); var arm = Axes(-d, Y);
+            Put(3 + i, sh, arm, J[ShA + i], Axes(J[ShA + i] - J[ElA + i], shL)); Put(5 + i, sh + d * .27f, arm, J[ElA + i], Axes(J[ElA + i] - J[HaA + i], shL));
+            Put(7 + i, new(0, sd * .1f, .97f), rest, J[HiA + i], Axes(J[HiA + i] - J[KnA + i], hipL)); Put(9 + i, new(0, sd * .1f, .48f), rest, J[KnA + i], Axes(J[KnA + i] - J[AnA + i], hipL));
+            (Vector3, Vector3, Vector3) Foot(Vector3 toe, Vector3 left) { var x = Vector3.Normalize(toe); var y = Vector3.Normalize(left - x * Vector3.Dot(left, x)); return (x, y, Vector3.Cross(x, y)); }
+            Put(11 + i, new(0, sd * .1f, .02f), Foot(new(.2f, 0, -.03f), Y), J[AnA + i], Foot(J[ToA + i] - J[AnA + i], hipL));
+        }
+        // scarf tails lift and ripple with speed
+        float fly = Math.Clamp(s.Spd / 7, .06f, 1), wv = Time * 10 + s.Pos.X; var back = Vector3.Normalize(-new Vector3(chest.x.X, chest.x.Y, 0) + new Vector3(1e-4f, 0, 0)); var sd2 = Vector3.Normalize(shL + new Vector3(0, 1e-4f, 0));
+        Vector3 Dir(float ph, float lift) => Vector3.Normalize(back * (fly * lift + .16f) - Z * (1.05f - fly * .85f) + sd2 * MathF.Sin(wv + ph) * .22f * fly + Z * MathF.Cos(wv * 1.3f + ph) * .10f * fly);
+        var n0 = J[Pel] + chest.x * -.11f + chest.z * .53f; var d0 = Dir(0, 1.1f); var d1 = Dir(-1.3f, 1.35f); Put(13, new(-.11f, 0, 1.50f), rest, n0, Axes(-d0, shL)); Put(14, new(-.13f, 0, 1.25f), rest, n0 + d0 * .25f, Axes(-d1, shL));
+    }
+
     const float Big = 1.16f, Leg = 1.02f; // slightly larger than life so they read well on screen; leg length in metres
     public static void Shadow(in Pose s)
     {

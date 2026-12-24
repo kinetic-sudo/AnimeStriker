@@ -10,7 +10,7 @@ enum Sky { Day, Sunset, Night }
 static class Stadium
 {
     public static Vector3 Cam = new(0, -30, 13); public static float Tilt = .42f, F = 1300;
-    static float cs, sn, shx, shy; public static float CosE => cs; public static float SinE => sn;
+    static float cs, sn, shx, shy; public static float CosE => cs; public static float SinE => sn; public static Vector2 ShakeOff => new(shx, shy);
     public static Sky Sky = Sky.Day;
     static Texture2D fans, cloud, turf; static float cloudT;
 

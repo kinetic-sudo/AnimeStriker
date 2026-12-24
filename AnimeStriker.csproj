@@ -5,6 +5,7 @@
     <TargetFramework>net$([System.Version]::Parse($(NETCoreSdkVersion.Split('-')[0])).Major).0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>AnimeStriker</RootNamespace>
     <TieredPGO>true</TieredPGO>
     <InvariantGlobalization>true</InvariantGlobalization>

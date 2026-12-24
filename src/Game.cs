@@ -92,27 +92,23 @@ class Game
     void World()
     {
         bool rep = M.Phase == Phase.Replay && M.Rec.Count > 0; Snap sn = rep ? M.Rec[Math.Clamp(M.RepI, 0, M.Rec.Count - 1)] : default; var ball = rep ? sn.Ball : M.Ball; int spec = rep ? sn.Spec : M.Spec;
-        float cheer = M.Phase is Phase.Goal or Phase.FullTime ? 1 : MathF.Abs(ball.X) > 34 ? .35f : .08f; Stadium.Draw(M, cheer);
-        Span<Pose> ps = stackalloc Pose[Match.N * 2]; for (int i = 0; i < Match.N * 2; i++) ps[i] = rep ? sn.P[i] : M.All[i].S; for (int i = 0; i < Match.N * 2; i++) Rig.Shadow(ps[i]); Rig.BallShadow(ball);
-        bool ingame = !demo && !rep && Scr is Screen.Play or Screen.Pause; if (ingame && M.Ctrl != null && M.Phase is Phase.Play or Phase.Restart) Marker(M.Ctrl);
-        if (ingame && M.Receiver is { Side: 0 } rc && rc != M.Ctrl) Ring(rc.Pos, A(White, .5f), .8f); Stadium.CornerFlags(true); for (int d = -1; d <= 1; d += 2) Stadium.Goal(d, false, M.Phase == Phase.Goal && ball.X * d > Match.HX ? MathF.Exp(-M.PhaseT * 3) * 2 : 0);
-        var ord = Enumerable.Range(0, Match.N * 2).ToArray(); var ys = new float[Match.N * 2]; for (int i = 0; i < Match.N * 2; i++) ys[i] = -ps[i].Pos.Y; Array.Sort(ys, ord); bool bd = false;
-        foreach (int i in ord) { if (!bd && ps[i].Pos.Y < ball.Y) { Ball(ball, spec, rep); bd = true; } var p = M.All[i]; bool full = !rep && M.Spirit[p.Side] >= 1 && p == M.Owner && !p.Gk || M.CutT >= 0 && p == M.CutP; Rig.Draw(ps[i], p.Def, p.Team, p.Gk, full ? 1 : 0); }
-        if (!bd) Ball(ball, spec, rep); for (int d = -1; d <= 1; d += 2) Stadium.Goal(d, true, 0); Stadium.CornerFlags(false);
+        float cheer = M.Phase is Phase.Goal or Phase.FullTime ? 1 : MathF.Abs(ball.X) > 34 ? .35f : .08f;
+        Span<Pose> ps = stackalloc Pose[Match.N * 2]; for (int i = 0; i < Match.N * 2; i++) ps[i] = rep ? sn.P[i] : M.All[i].S;
+        bool ingame = !demo && !rep && Scr is Screen.Play or Screen.Pause; var mark = ingame && M.Ctrl != null && M.Phase is Phase.Play or Phase.Restart ? M.Ctrl : null; var recv = ingame && M.Receiver is { Side: 0 } rc && rc != mark ? rc : null;
+        World3D.Draw(M, ps, ball, spec, cheer, M.Phase == Phase.Goal ? MathF.Exp(-M.PhaseT * 3) * 2 : 0, MathF.Sign(ball.X), mark, recv, p => !rep && M.Spirit[p.Side] >= 1 && p == M.Owner && !p.Gk || M.CutT >= 0 && p == M.CutP ? 1 : 0);
+        Trails(spec, rep); if (mark != null) Marker(mark);
         foreach (var f in M.Fxs) { var p = Stadium.P(f.P); float s = Stadium.Scale(f.P.Y, f.P.Z), k = f.Life / f.Max; if (f.Kind == 2) { DrawRing(p, (1 - k) * f.Size * s, (1 - k) * f.Size * s + k * 26, 0, 360, 48, A(f.C, k)); continue; } if (f.Kind == 1) { float a = f.Life * 7 + f.Size * 90; var u = new Vector2(MathF.Cos(a), MathF.Sin(a) * .7f) * f.Size * s; var w = new Vector2(-u.Y, u.X) * .6f; Quad(p + u, p + w, p - u, p - w, A(f.C, MathF.Min(1, k * 3))); } else Disc(p, f.Size * s * (.3f + .7f * k), A(f.C, MathF.Min(1, k * 1.6f))); }
         if (Scr == Screen.Title) for (int i = 0; i < 16; i++) { float a = Time * (.25f + Hash(i) * .2f) + i, x = (Hash(i * 3) * 1500 + Time * (40 + 50 * Hash(i + 5)) - Stadium.Cam.X * 14) % 1400; if (x < 0) x += 1400; float y = (Hash(i * 7) * 900 + Time * (30 + 30 * Hash(i))) % (H + 60) - 30; var u = new Vector2(MathF.Cos(a * 3), MathF.Sin(a * 2)) * (5 + 4 * Hash(i)); var w = new Vector2(-u.Y, u.X) * .5f; Quad(new Vector2(x - 60, y) + u, new Vector2(x - 60, y) + w, new Vector2(x - 60, y) - u, new Vector2(x - 60, y) - w, A(C(255, 200, 220), .75f)); }
         if (Stadium.Sky == Sky.Sunset) GradV(0, 0, W, H, C(255, 150, 60, 34), C(140, 50, 140, 26)); if (Stadium.Sky == Sky.Night) { GradV(0, 0, W, H * .3f, C(16, 14, 70, 90), C(16, 14, 70, 0)); GradV(0, H * .6f, W, H * .4f, C(10, 10, 60, 0), C(10, 10, 60, 70)); }
         if (spec >= 0 && M.CutT < 0) SpeedLines(Stadium.P(ball), 330, A(White, .5f), 80); if (M.Flash > 0) Rect(0, 0, W, H, A(White, M.Flash));
     }
-    float spin; void Ball(Vector3 b, int spec, bool rep)
+    void Trails(int spec, bool rep)
     {
-        spin += M.BV.Length() * GetFrameTime() * 1.4f; var gl = M.Teams[M.LastSide].Glow; if (!rep) for (int i = 1; i < M.Trail.Count; i++) { float k = i / (float)M.Trail.Count; float sp = Vector3.Distance(M.Trail[i], M.Trail[i - 1]); if (M.Owner != null || sp < .24f) continue; float w = Stadium.Scale(M.Trail[i].Y) * (spec >= 0 ? .55f : .15f) * k; Capsule(Stadium.P(M.Trail[i - 1]), Stadium.P(M.Trail[i]), w * .9f, w, A(spec >= 0 ? gl : White, spec >= 0 ? .16f + .25f * k : .3f * k)); }
-        Rig.Ball(b, spin, spec, gl);
+        if (rep || M.Owner != null) return; var gl = M.Teams[M.LastSide].Glow; for (int i = 1; i < M.Trail.Count; i++) { float k = i / (float)M.Trail.Count; if (Vector3.Distance(M.Trail[i], M.Trail[i - 1]) < .24f) continue; float w = Stadium.Scale(M.Trail[i].Y) * (spec >= 0 ? .55f : .13f) * k; Capsule(Stadium.P(M.Trail[i - 1]), Stadium.P(M.Trail[i]), w * .9f, w, A(spec >= 0 ? gl : White, spec >= 0 ? .16f + .25f * k : .22f * k)); }
     }
-    static void Ring(Vector2 p, Color c, float r) { var q = Stadium.P(p.X, p.Y); float s = Stadium.Scale(p.Y) * r; for (int i = 0; i < 3; i++) DrawEllipseLines((int)q.X, (int)q.Y, s + i * .7f, s * .42f + i * .7f, c); }
     void Marker(Player p)
     {
-        Ring(p.Pos, Gold, .95f); var top = Stadium.P(p.Pos.X, p.Pos.Y, 2.75f); float b = MathF.Sin(Time * 6) * 3; Tri(top + new Vector2(-11, -15 + b), top + new Vector2(11, -15 + b), top + new Vector2(0, 1 + b), Ink); Tri(top + new Vector2(-7, -13 + b), top + new Vector2(7, -13 + b), top + new Vector2(0, -3 + b), Gold);
+        var top = Stadium.P(p.Pos.X, p.Pos.Y, 2.75f); float b = MathF.Sin(Time * 6) * 3; Tri(top + new Vector2(-11, -15 + b), top + new Vector2(11, -15 + b), top + new Vector2(0, 1 + b), Ink); Tri(top + new Vector2(-7, -13 + b), top + new Vector2(7, -13 + b), top + new Vector2(0, -3 + b), Gold);
         if (M.Charging) { var q = Stadium.P(p.Pos.X, p.Pos.Y) + new Vector2(0, 16); Slant(q.X - 44, q.Y, 88, 13, 5, Ink); Slant(q.X - 41, q.Y + 3, 82 * M.Charge, 7, 3, M.Charge > .85f ? C(255, 70, 60) : M.Charge > .5f ? Gold : C(120, 240, 140)); }
         if (M.Phase == Phase.Restart) { var f = new Vector2(MathF.Cos(p.S.Face), MathF.Sin(p.S.Face)); var a = p.Pos + f * 1.8f; var e = p.Pos + f * 4.4f; var n = new Vector2(-f.Y, f.X); Tri(Stadium.P(a.X + n.X * .45f, a.Y + n.Y * .45f), Stadium.P(a.X - n.X * .45f, a.Y - n.Y * .45f), Stadium.P(e.X, e.Y), A(Gold, .8f)); }
     }
