@@ -14,18 +14,31 @@ static class Rig
     static readonly Vector3[] J = new Vector3[Cnt]; static Vector3 fwd, up;
 
     static readonly float[] Th = new float[2], Kn = new float[2], Ar = new float[2], El = new float[2], Sp = new float[2]; // reused joint angles
+    static readonly Vector3[] Old = new Vector3[Cnt];
+    /// <summary>Poses the skeleton, blending out of the previous action so that nothing snaps.</summary>
     static void Solve(in Pose s)
     {
-        float t = s.ActT, run = Math.Clamp(s.Spd / 7.6f, 0, 1.1f), amp = s.Spd > .25f ? .3f + .8f * run : 0, ph = s.Run * 1.05f; float br = MathF.Sin(Time * 2.4f + s.Pos.X) * .012f;
-        float lean = .05f + .3f * run, hip = .9f - .05f * run + MathF.Abs(MathF.Sin(ph)) * .07f * run + br, roll = 0, lift = 0, torso = .52f;
+        if (s.Mix < 1 && s.From != s.Act)
+        {
+            var q = s; q.Act = s.From; q.ActT = s.FromT; SolveRaw(q); Array.Copy(J, Old, Cnt); var of = fwd; var ou = up; SolveRaw(s); float k = Ease(s.Mix);
+            for (int i = 0; i < Cnt; i++) J[i] = Vector3.Lerp(Old[i], J[i], k);
+            fwd = Vector3.Normalize(Vector3.Lerp(of, fwd, k) + new Vector3(0, 0, 1e-4f)); up = Vector3.Normalize(Vector3.Lerp(ou, up, k) + new Vector3(1e-4f, 0, 0));
+        }
+        else SolveRaw(s);
+        for (int i = 0; i < Cnt; i++) { J[i].X += s.Tilt.X * J[i].Z; J[i].Y += s.Tilt.Y * J[i].Z; }
+    }
+    static void SolveRaw(in Pose s)
+    {
+        float t = s.ActT, run = Math.Clamp(s.Spd / 7.8f, 0, 1.1f), amp = Match.Stride(s.Spd) / (MathF.Tau * Leg * Big) * 1.35f * Math.Clamp(s.Spd / 1.5f, 0, 1), ph = s.Run; float br = MathF.Sin(Time * 2.4f + s.Pos.X) * .012f;
+        float lean = .04f + .2f * run, hip = .97f - .05f * run + MathF.Abs(MathF.Sin(ph)) * .07f * run + br, roll = 0, lift = 0, torso = .55f;
         float[] th = Th, kn = Kn, ar = Ar, el = El, sp = Sp;
-        for (int i = 0; i < 2; i++) { float p = ph + i * MathF.PI; th[i] = amp * .98f * MathF.Sin(p) + .12f * run; kn[i] = .12f + run * 1.55f * MathF.Max(0, MathF.Cos(p)) + amp * .25f; ar[i] = -amp * 1.05f * MathF.Sin(p); el[i] = .35f + 1.25f * run; sp[i] = .16f; }
+        for (int i = 0; i < 2; i++) { float p = ph + i * MathF.PI; th[i] = amp * MathF.Sin(p) + .26f * run; kn[i] = .1f + run * 1.75f * MathF.Pow(MathF.Max(0, MathF.Cos(p + .25f)), 1.3f) + amp * .3f; ar[i] = -amp * 1.1f * MathF.Sin(p); el[i] = .35f + 1.25f * run; sp[i] = .16f; }
         if (s.Ready && s.Act == Act.None) { hip -= .14f; for (int i = 0; i < 2; i++) { th[i] += .45f; kn[i] += .85f; ar[i] = .35f; el[i] = .9f; sp[i] = .75f; } lean += .22f; }
         if (s.Hold) for (int i = 0; i < 2; i++) { ar[i] = .75f; el[i] = .95f; sp[i] = -.12f; }
         if (s.Throw) { for (int i = 0; i < 2; i++) { ar[i] = 2.75f; el[i] = .5f; sp[i] = -.05f; } }
         switch (s.Act)
         {
-            case Act.Kick: { float k = Math.Clamp(t / .2f, 0, 1); float e = 1 - MathF.Exp(-k * 4); float fo = Math.Clamp((t - .22f) / .3f, 0, 1); th[0] = Gfx.Lerp(Gfx.Lerp(-.95f, 1.35f, e), .3f, fo); kn[0] = Gfx.Lerp(1.5f, .08f, e); th[1] = -.12f; kn[1] = .25f; ar[1] = Gfx.Lerp(.9f, -.9f, e); ar[0] = Gfx.Lerp(-.9f, .8f, e); sp[0] = sp[1] = .6f; el[0] = el[1] = .5f; lean = Gfx.Lerp(.25f, -.22f, e) * (1 - fo); break; }
+            case Act.Kick: { float k = Math.Clamp(t / .15f, 0, 1); float e = 1 - MathF.Exp(-k * 4); float fo = Math.Clamp((t - .22f) / .3f, 0, 1); th[0] = Gfx.Lerp(Gfx.Lerp(-.6f, 1.35f, e), .3f, fo); kn[0] = Gfx.Lerp(1.5f, .08f, e); th[1] = -.12f; kn[1] = .25f; ar[1] = Gfx.Lerp(.9f, -.9f, e); ar[0] = Gfx.Lerp(-.9f, .8f, e); sp[0] = sp[1] = .6f; el[0] = el[1] = .5f; lean = Gfx.Lerp(.25f, -.22f, e) * (1 - fo); break; }
             case Act.Header: { float k = MathF.Sin(Math.Clamp(t / .5f, 0, 1) * MathF.PI); lift = k * .55f; lean = -.2f + t * 1.3f; th[0] = -.5f; th[1] = -.3f; kn[0] = kn[1] = 1.1f; ar[0] = ar[1] = .5f; sp[0] = sp[1] = .8f; break; }
             case Act.Slide: { float k = Math.Clamp(t / .14f, 0, 1), u = Math.Clamp((t - .68f) / .25f, 0, 1); k *= 1 - u; hip = Gfx.Lerp(hip, .2f, k); lean = Gfx.Lerp(lean, -.95f, k); th[0] = Gfx.Lerp(th[0], 1.5f, k); kn[0] = Gfx.Lerp(kn[0], .05f, k); th[1] = Gfx.Lerp(th[1], 1.75f, k); kn[1] = Gfx.Lerp(kn[1], 1.9f, k); ar[0] = -1.2f; ar[1] = -.5f; sp[0] = sp[1] = .7f; break; }
             case Act.Fall: { float k = Ease(t / .3f), u = Ease((t - .85f) / .35f); k *= 1 - u; hip = Gfx.Lerp(hip, .2f, k) + MathF.Sin(Math.Clamp(t / .35f, 0, 1) * MathF.PI) * .25f; lean = Gfx.Lerp(.3f, 1.5f, k); for (int i = 0; i < 2; i++) { th[i] = Gfx.Lerp(.1f, -1.35f + i * .3f, k); kn[i] = Gfx.Lerp(.5f, .2f + i * .7f, k); ar[i] = Gfx.Lerp(.8f, 2.2f, k); el[i] = .4f; sp[i] = .4f; } break; }
@@ -40,33 +53,33 @@ static class Rig
         // dive direction is given on the world Y axis, keepers face along X, so convert
         if (roll != 0) { float q = cf > 0 ? 1 : -1; cr = MathF.Cos(roll * q); sr = MathF.Sin(roll * q); }
         var o = new Vector3(0, 0, hip + lift); float cl = MathF.Cos(lean), sl = MathF.Sin(lean); Vector3 T(float r, float h, float f = 0) => o + Wd(sl * h + cl * f, r, cl * h - sl * f);
-        J[Pel] = o; J[Nek] = T(0, torso); float hl = lean * .35f; J[Hed] = J[Nek] + Wd(MathF.Sin(hl) * .3f + .02f, 0, MathF.Cos(hl) * .3f); fwd = Vector3.Normalize(Wd(MathF.Cos(hl), 0, -MathF.Sin(hl) - (s.Act == Act.Sad ? .5f : 0))); up = Vector3.Normalize(Wd(MathF.Sin(hl), 0, MathF.Cos(hl)));
-        float tw = (th[1] - th[0]) * .09f;
+        J[Pel] = o; J[Nek] = T(0, torso); float hl = lean * .35f; J[Hed] = J[Nek] + Wd(MathF.Sin(hl) * .27f + .02f, 0, MathF.Cos(hl) * .27f); fwd = Vector3.Normalize(Wd(MathF.Cos(hl), 0, -MathF.Sin(hl) - (s.Act == Act.Sad ? .5f : 0))); up = Vector3.Normalize(Wd(MathF.Sin(hl), 0, MathF.Cos(hl)));
+        float tw = (th[1] - th[0]) * .13f;
         for (int i = 0; i < 2; i++)
         {
-            float sd = i == 0 ? 1 : -1; J[ShA + i] = T(sd * .2f, torso - .05f, sd * tw); float a = ar[i] + lean * .5f, b = a + el[i];
+            float sd = i == 0 ? 1 : -1; J[ShA + i] = T(sd * .215f, torso - .05f, sd * tw); float a = ar[i] + lean * .5f, b = a + el[i];
             Vector3 Arm(float ang, float len) { float cs = MathF.Cos(sp[i]); return Wd(MathF.Sin(ang) * cs * len, sd * MathF.Sin(sp[i]) * len, -MathF.Cos(ang) * cs * len); }
             J[ElA + i] = J[ShA + i] + Arm(a, .27f); J[HaA + i] = J[ElA + i] + Arm(b, .27f);
-            J[HiA + i] = o + Wd(-sd * tw * .6f, sd * .1f, 0); float kk = th[i] - kn[i]; J[KnA + i] = J[HiA + i] + Wd(MathF.Sin(th[i]) * .44f, sd * .02f, -MathF.Cos(th[i]) * .44f); J[AnA + i] = J[KnA + i] + Wd(MathF.Sin(kk) * .42f, 0, -MathF.Cos(kk) * .42f);
+            J[HiA + i] = o + Wd(-sd * tw * .6f, sd * .1f, 0); float kk = th[i] - kn[i]; J[KnA + i] = J[HiA + i] + Wd(MathF.Sin(th[i]) * .49f, sd * .02f, -MathF.Cos(th[i]) * .49f); J[AnA + i] = J[KnA + i] + Wd(MathF.Sin(kk) * .46f, 0, -MathF.Cos(kk) * .46f);
             float foot = kk * .75f; J[ToA + i] = J[AnA + i] + Wd(MathF.Cos(foot) * .2f, sd * .03f, MathF.Sin(foot) * .2f - .03f);
         }
         float min = 9; for (int i = AnA; i < Cnt; i++) min = MathF.Min(min, J[i].Z); float want = lift + .07f; if (s.Act is Act.None or Act.Kick or Act.Cheer or Act.Sad or Act.Stagger) { float fly = run > .4f ? MathF.Abs(MathF.Cos(ph)) * .06f * run : 0; var dz = new Vector3(0, 0, want + fly - min); for (int i = 0; i < Cnt; i++) J[i] += dz; }
     }
 
-    const float Big = 1.28f; // slightly larger than life so they read well on screen
+    const float Big = 1.16f, Leg = 1.02f; // slightly larger than life so they read well on screen; leg length in metres
     public static void Shadow(in Pose s)
     {
-        Solve(s); var c = Stadium.Lit(Stadium.Sky == Sky.Night ? C(38, 116, 74) : C(56, 134, 58)); float lx = Stadium.Sky == Sky.Sunset ? -.95f : .4f, ly = Stadium.Sky == Sky.Night ? .12f : .3f; var o = s.Pos; float k = Stadium.Scale(o.Y) * Big;
+        Solve(s); var c = Stadium.Lit(Stadium.Sky == Sky.Night ? C(26, 72, 48) : C(38, 88, 42)); float lx = Stadium.Sky == Sky.Sunset ? -.95f : .4f, ly = Stadium.Sky == Sky.Night ? .12f : .3f; var o = s.Pos; float k = Stadium.Scale(o.Y) * Big;
         Vector2 G(int i) => Stadium.P(o.X + (J[i].X + J[i].Z * lx) * Big, o.Y + (J[i].Y + J[i].Z * ly) * Big);
         void L(int a, int b, float w) => Capsule(G(a), G(b), w * k * .8f, w * k * .8f, c);
-        L(Pel, Nek, .15f); L(ShA, ShA + 1, .08f); for (int i = 0; i < 2; i++) { L(HiA + i, KnA + i, .09f); L(KnA + i, AnA + i, .07f); L(AnA + i, ToA + i, .06f); L(ShA + i, ElA + i, .055f); L(ElA + i, HaA + i, .05f); } Disc(G(Hed), .2f * k, c);
+        L(Pel, Nek, .15f); L(ShA, ShA + 1, .08f); for (int i = 0; i < 2; i++) { L(HiA + i, KnA + i, .09f); L(KnA + i, AnA + i, .07f); L(AnA + i, ToA + i, .06f); L(ShA + i, ElA + i, .055f); L(ElA + i, HaA + i, .05f); } Disc(G(Hed), .15f * k, c);
     }
 
     public static void Draw(in Pose s, PlayerDef d, TeamDef t, bool gk, float glow = 0)
     {
-        Solve(s); var b0 = Stadium.P(s.Pos.X, s.Pos.Y); float k = Stadium.Scale(s.Pos.Y) * Big; if (b0.X < -90 || b0.X > W + 90) return;
+        Solve(s); var pose = s; var b0 = Stadium.P(s.Pos.X, s.Pos.Y); float k = Stadium.Scale(s.Pos.Y) * Big; if (b0.X < -90 || b0.X > W + 90) return;
         var kit = Stadium.Lit(gk ? t.GkKit : t.Kit); var trim = Stadium.Lit(gk ? Ink : t.Trim); var sho = Stadium.Lit(gk ? Mix(t.GkKit, Ink, .55f) : t.Shorts); var sock = Stadium.Lit(gk ? t.GkKit : t.Sock); var skin = Stadium.Lit(d.Skin); var hair = Stadium.Lit(d.HairCol); var boot = d.Number % 3 == 0 ? C(255, 90, 60) : d.Number % 3 == 1 ? C(40, 36, 54) : C(250, 250, 90); var glove = gk ? C(250, 250, 250) : skin;
-        Vector2 Q(Vector3 v) => new(b0.X + v.X * k, b0.Y - (v.Z * Stadium.CosE + v.Y * Stadium.SinE) * k); Vector2 G(int i) => Q(J[i]); float ink = MathF.Max(1.1f, k * .026f); var hi = new Vector2(-.3f, -.35f);
+        Vector2 Q(Vector3 v) => new(b0.X + v.X * k, b0.Y - (v.Z * Stadium.CosE + v.Y * Stadium.SinE) * k); Vector2 G(int i) => Q(J[i]); float ink = MathF.Max(.8f, k * .019f); var hi = new Vector2(-.3f, -.35f);
         if (glow > 0) for (int i = 0; i < 9; i++) { float a = Time * 3 + i * .7f, h = (Time * 1.7f + i * .37f) % 1; var p = b0 + new Vector2(MathF.Sin(a) * .5f * k * (1 - h * .5f), -h * 2.3f * k); Disc(p, (1 - h) * .34f * k * glow, A(t.Glow, .32f * (1 - h))); }
         void Limb(int a, int b, int c, float ra, float rb, float rc, Color ca, Color cb)
         {
@@ -91,14 +104,24 @@ static class Rig
             if (MathF.Abs(fy) > .35f && k > 26) { string num = d.Number.ToString(); Text(num, c.X, c.Y - .05f * k, .36f * k, Mix(trim, kit, 0), .5f); }
             Capsule(Vector2.Lerp(n, s0, .5f), Vector2.Lerp(n, s1, .5f), .03f * k, .03f * k, trim);
         }
+        void Scarf() // wrapped round the neck, with two tails that stream behind the runner
+        {
+            var n = Vector3.Lerp(J[Nek], J[Hed], .25f); var bk = -Vector3.Normalize(new Vector3(fwd.X, fwd.Y, 0) + new Vector3(1e-4f, 0, 0)); var sdv = new Vector3(-bk.Y, bk.X, 0); float fly = Math.Clamp(pose.Spd / 7, .12f, 1);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float e = pass == 0 ? ink : 0; var col = pass == 0 ? Ink : t.Glow;
+                for (int i = -1; i <= 1; i += 2) { var a = n + bk * .06f; for (int j = 1; j <= 5; j++) { float w = MathF.Sin(Time * 11 - j * 1.1f + i) * .05f * j * fly; var b = n + bk * (.06f + .17f * j * fly) + sdv * (i * .05f + w) + new Vector3(0, 0, -.13f * j * (1 - fly * .8f)); Capsule(Q(a), Q(b), .05f * k + e, .045f * k + e, col); a = b; } }
+                Capsule(Q(n - sdv * .07f), Q(n + sdv * .07f), .075f * k + e, .075f * k + e, col);
+            }
+        }
         float D(int a, int b) => (J[a].Y + J[b].Y) / 2; Span<(float d, int id)> it = stackalloc (float, int)[6]; it[0] = (D(HiA, KnA) + .02f, 0); it[1] = (D(HiA + 1, KnA + 1) + .02f, 1); it[2] = (D(ShA, ElA), 2); it[3] = (D(ShA + 1, ElA + 1), 3); it[4] = (D(Pel, Nek), 4); it[5] = (J[Hed].Y - .32f, 5);
         for (int i = 1; i < 6; i++) for (int j = i; j > 0 && it[j].d > it[j - 1].d; j--) (it[j], it[j - 1]) = (it[j - 1], it[j]);
-        foreach (var (_, id) in it) { if (id < 2) Leg(id); else if (id < 4) Arm(id - 2); else if (id == 4) Torso(); else Head(Q(J[Hed]), k, ink, d, skin, hair, s); }
+        foreach (var (_, id) in it) { if (id < 2) Leg(id); else if (id < 4) Arm(id - 2); else if (id == 4) { if (d.Gear == Gear.Scarf && fwd.Y < 0) Scarf(); Torso(); if (d.Gear == Gear.Scarf && fwd.Y >= 0) Scarf(); } else Head(Q(J[Hed]), k, ink, d, skin, hair, s); }
     }
 
     static void Head(Vector2 c, float k, float ink, PlayerDef d, Color skin, Color hair, in Pose s)
     {
-        float r = .205f * k; var side = Vector3.Cross(fwd, up); float ce = Stadium.CosE, se = Stadium.SinE;
+        float r = .158f * k; var side = Vector3.Cross(fwd, up); float ce = Stadium.CosE, se = Stadium.SinE;
         Vector2 Pj(Vector3 v) => c + new Vector2(v.X, -(v.Z * ce + v.Y * se)) * r; Vector3 V(float f, float sd, float u) => fwd * f + side * sd + up * u; float Near(Vector3 v) => -(v.Y * ce - v.Z * se);
         float face = Near(fwd); var hd = Shade(hair); float wind = MathF.Sin(Time * 9 + s.Pos.Y) * .08f + s.Spd * .035f;
         Span<(float, float, float, float)> sp = stackalloc (float, float, float, float)[14]; int n = 0; // forward, side, up, length
@@ -138,15 +161,16 @@ static class Rig
             if (!buzz) // fringe over the forehead
                 for (int pass = 0; pass < 2; pass++) for (int i = -2; i <= 2; i++) { float o = i * .36f; Vector3 a = V(.52f, o - .24f, .8f), b = V(.52f, o + .24f, .8f), t = V(.98f, o * 1.15f + (d.Hair == Hair.Swept ? .25f : 0), .1f + MathF.Abs(i) * -.09f); if (Near(t) < -.15f) continue; float e = pass == 0 ? ink * .8f : 0; var pa = Pj(a); var pb = Pj(b); var pt = Pj(t); var m = (pa + pb + pt) / 3; Vector2 Ex(Vector2 v) => v + (e > 0 ? Vector2.Normalize(v - m + new Vector2(.001f, 0)) * e * 1.5f : default); Tri(Ex(pa), Ex(pb), Ex(pt), pass == 0 ? Ink : hair); }
         }
-        if (d.Band) { Vector2? pr = null; for (int i = 0; i <= 14; i++) { float a = -MathF.PI + i * MathF.Tau / 14; var v = V(MathF.Cos(a) * .98f, MathF.Sin(a) * .98f, .34f); var p = Pj(v); if (Near(v) > -.05f) { if (pr is { } q) DrawLineEx(q, p, r * .2f, C(240, 60, 60)); pr = p; } else pr = null; } }
+        if (d.Gear == Gear.Patch) { var e = V(.86f, .42f, -.1f); if (Near(e) > .1f) { DrawLineEx(Pj(V(.5f, -.6f, .62f)), Pj(e), MathF.Max(1, r * .12f), Ink); Disc(Pj(e), r * .3f, Ink); } }
+        if (d.Band || d.Gear == Gear.Patch) { var bc = d.Gear == Gear.Patch ? C(34, 52, 110) : C(240, 60, 60); Vector2? pr = null; for (int i = 0; i <= 14; i++) { float a = -MathF.PI + i * MathF.Tau / 14; var v = V(MathF.Cos(a) * .98f, MathF.Sin(a) * .98f, .34f); var p = Pj(v); if (Near(v) > -.05f) { if (pr is { } q) DrawLineEx(q, p, r * .24f, bc); pr = p; } else pr = null; } }
         Locks(sp, false);
     }
 
     public static void Ball(Vector3 b, float spin, int spec, Color glow)
     {
-        var p = Stadium.P(b); float r = MathF.Max(5, .2f * Stadium.Scale(b.Y, b.Z)); if (spec >= 0) { for (int i = 4; i > 0; i--) Disc(p, r * (1 + i * .55f), A(glow, .2f)); }
+        var p = Stadium.P(b); float r = MathF.Max(3.6f, .16f * Stadium.Scale(b.Y, b.Z)); if (spec >= 0) { for (int i = 4; i > 0; i--) Disc(p, r * (1 + i * .55f), A(glow, .2f)); }
         Disc(p, r + MathF.Max(1.2f, r * .14f), Ink); Disc(p, r, Shade(White)); Disc(p + new Vector2(-.12f, -.14f) * r, r * .84f, White);
         for (int i = 0; i < 3; i++) { float a = spin + i * 2.1f; var q = new Vector2(MathF.Cos(a), MathF.Sin(a * .8f + i)) * r * .5f; Disc(p + q, r * .22f, Ink); }
     }
-    public static void BallShadow(Vector3 b) { var p = Stadium.P(b.X + b.Z * .25f, b.Y + b.Z * .1f); float r = .2f * Stadium.Scale(b.Y); DrawEllipse((int)p.X, (int)p.Y, r * 1.1f, r * .55f, C(20, 60, 40, 120)); }
+    public static void BallShadow(Vector3 b) { var p = Stadium.P(b.X + b.Z * .25f, b.Y + b.Z * .1f); float r = .16f * Stadium.Scale(b.Y); DrawEllipse((int)p.X, (int)p.Y, r * 1.1f, r * .55f, C(20, 60, 40, 120)); }
 }

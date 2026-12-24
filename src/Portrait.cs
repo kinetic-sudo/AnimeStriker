@@ -7,10 +7,19 @@ namespace AnimeStriker;
 /// <summary>Large hand-shaped anime busts for the menus, the special-shot cut-in and goal scenes.</summary>
 static class Portrait
 {
+    static readonly Dictionary<string, Texture2D> art = new();
+    /// <summary>Your own picture for a player, if assets/portraits/NAME.png exists. Id 0 means there is none.</summary>
+    static Texture2D Art(string name)
+    {
+        if (art.TryGetValue(name, out var t)) return t; var f = Path.Combine(AppContext.BaseDirectory, "assets", "portraits", name + ".png");
+        if (File.Exists(f)) { t = LoadTexture(f); GenTextureMipmaps(ref t); SetTextureFilter(t, TextureFilter.Trilinear); } return art[name] = t;
+    }
     /// <param name="s">half the face width in pixels</param>
     /// <param name="mood">0 calm smirk, 1 fierce, 2 shouting with joy</param>
     public static void Draw(PlayerDef d, TeamDef t, Vector2 c, float s, int mood, bool gk = false, bool flip = false, float burn = 0)
     {
+        var tex = Art(d.Name);
+        if (tex.Id != 0) { float w = s * 5, h = w * tex.Height / tex.Width; DrawTexturePro(tex, new Rectangle(0, 0, flip ? -tex.Width : tex.Width, tex.Height), new Rectangle(c.X, c.Y + MathF.Sin(Time * 2.2f) * .012f * s, w, h), new(w / 2, h * .36f), 0, White); return; }
         float m = flip ? -1 : 1, bob = MathF.Sin(Time * 2.2f) * .012f, ink = s * .034f, wind = MathF.Sin(Time * (3 + burn * 9)) * (.03f + burn * .05f);
         Vector2 V(float x, float y) => c + new Vector2(x * m, y + bob) * s; Vector2[] M(params float[] a) { var o = new Vector2[a.Length / 2]; for (int i = 0; i < o.Length; i++) o[i] = V(a[i * 2], a[i * 2 + 1]); return o; }
         void Fill(IReadOnlyList<Vector2> p, Color f, float w = 1) { if (w > 0) Stroke(p, ink * 2 * w, Ink); Poly(p, f); }
@@ -24,7 +33,7 @@ static class Portrait
         }
         switch (d.Hair)
         {
-            case Hair.Spiky: float[][] sp = { new[]{ -.6f,-.6f,-1.75f,-.9f,.42f }, new[]{ .6f,-.6f,1.75f,-.85f,.42f }, new[]{ -.75f,-.1f,-1.6f,-.1f,.36f }, new[]{ .75f,-.1f,1.62f,-.02f,.36f }, new[]{ -.45f,-.9f,-1.25f,-1.85f,.42f }, new[]{ .45f,-.9f,1.3f,-1.75f,.42f }, new[]{ 0f,-1f,.1f,-2.2f,.45f }, new[]{ -.8f,.3f,-1.3f,.55f,.24f }, new[]{ .8f,.3f,1.32f,.6f,.24f } }; foreach (var q in sp) Spike(q[0], q[1], q[2], q[3], q[4], hd); break;
+            case Hair.Spiky: float[][] sp = { new[]{ -.6f,-.6f,-1.42f,-1.02f,.42f }, new[]{ .6f,-.6f,1.62f,-1.0f,.42f }, new[]{ -.75f,-.1f,-1.32f,-.3f,.34f }, new[]{ .75f,-.1f,1.42f,-.24f,.34f }, new[]{ -.45f,-.9f,-.86f,-1.72f,.46f }, new[]{ .45f,-.9f,1.3f,-1.66f,.46f }, new[]{ 0f,-1f,.38f,-1.98f,.5f }, new[]{ -.8f,.3f,-1.3f,.55f,.24f }, new[]{ .8f,.3f,1.32f,.6f,.24f } }; foreach (var q in sp) Spike(q[0], q[1], q[2], q[3], q[4], hd); break;
             case Hair.Swept: Spike(.2f, -.8f, 1.75f, -1.45f, .5f, hd); Spike(.5f, -.5f, 1.75f, -.75f, .45f, hd); Spike(.7f, 0, 1.4f, .2f, .3f, hd); Spike(-.6f, -.4f, -1.35f, -.2f, .35f, hd); Spike(-.1f, -.9f, .9f, -1.95f, .45f, hd); break;
             case Hair.Long: for (int i = -3; i <= 3; i++) Spike(i * .3f, .1f, i * .5f, 2.3f - MathF.Abs(i) * .18f, .36f, hd); Spike(-.7f, -.3f, -1.4f, 1.1f, .3f, hd); Spike(.7f, -.3f, 1.4f, 1.1f, .3f, hd); break;
             case Hair.Tail: Spike(.3f, -.8f, 2.1f, .3f, .4f, hd); Spike(.3f, -.9f, 2.2f, -.6f, .34f, hd); Spike(-.7f, -.2f, -1.2f, .5f, .22f, hd); break;
@@ -71,6 +80,17 @@ static class Portrait
             Fill(Smooth(M(-.8f, -1f, -.3f, -1.4f, .3f, -1.4f, .8f, -1f, .3f, -.9f, -.3f, -.9f), true, 5), hair, 0);
         }
         if (d.Hair != Hair.Curly) for (int i = 0; i < 5; i++) { float x = -.62f + i * .3f, y = -1.06f + MathF.Abs(i - 2) * .09f; Tri(V(x, y - .1f), V(x + .2f, y - .12f), V(x + .1f, y + .16f), hl); }
+        if (d.Gear == Gear.Scarf) // scarf, and a crescent painted on the cheek
+        {
+            Fill(Smooth(M(-.95f, 1.5f, -.5f, 1.22f, 0, 1.42f, .5f, 1.22f, .95f, 1.5f, .8f, 1.95f, 0, 2.2f, -.8f, 1.95f), true, 5), t.Glow); Stroke(Smooth(M(-.75f, 1.62f, 0, 1.86f, .75f, 1.6f), false, 6), ink, Shade(t.Glow), false);
+            Fill(Smooth(M(.55f, 1.8f, 1.05f, 1.75f, 1.25f + wind, 2.7f, 1.1f + wind * 2, 3.5f, .7f + wind * 2, 3.4f, .75f, 2.6f), true, 5), Shade(t.Glow)); Poly(Smooth(M(-.62f, .4f, -.74f, .56f, -.6f, .74f, -.64f, .57f), true, 5), t.Glow);
+        }
+        if (d.Gear == Gear.Patch) // navy bandana and an eyepatch
+        {
+            var navy = C(34, 52, 110); Stroke(M(-.95f, -.42f, .46f, .1f, .97f, .3f), ink * 2.2f, Ink, false); Fill(Smooth(M(.16f, -.14f, .46f, -.22f, .78f, -.12f, .74f, .26f, .48f, .46f, .2f, .28f), true, 5), Ink);
+            Fill(Smooth(M(-1.12f, -.5f, -1.02f, -1.05f, -.5f, -1.52f, .1f, -1.6f, .7f, -1.42f, 1.08f, -.98f, 1.12f, -.5f, .6f, -.8f, 0, -.9f, -.6f, -.8f), true, 5), navy); Stroke(Smooth(M(-1.05f, -.68f, -.55f, -.98f, 0, -1.07f, .55f, -.98f, 1.05f, -.68f), false, 6), ink * 1.6f, t.Trim, false);
+            Fill(Smooth(M(1.02f, -.72f, 1.5f, -.95f + wind, 1.72f, -.62f + wind, 1.3f, -.5f), true, 5), navy); Fill(Smooth(M(1.02f, -.6f, 1.42f, -.3f + wind, 1.5f, .1f + wind, 1.12f, -.2f), true, 5), Shade(navy));
+        }
         if (d.Band) { Fill(Smooth(M(-1.08f, -.66f, -.6f, -.98f, 0, -1.08f, .6f, -.98f, 1.08f, -.66f, 1.1f, -.44f, .6f, -.76f, 0, -.86f, -.6f, -.76f, -1.1f, -.44f), true, 5), C(240, 58, 62), .7f); }
     }
 }

@@ -22,3 +22,11 @@
 /Users/kinetic/workspace/AnimeStriker/obj/Release/net11.0/AnimeStriker.pdb
 /Users/kinetic/workspace/AnimeStriker/obj/Release/net11.0/AnimeStriker.genruntimeconfig.cache
 /Users/kinetic/workspace/AnimeStriker/obj/Release/net11.0/ref/AnimeStriker.dll
+/private/tmp/claude-501/s/746151004303/scratchpad/new/assets/DelaGothicOne-OFL.txt
+/private/tmp/claude-501/s/746151004303/scratchpad/new/assets/DelaGothicOne-Regular.ttf
+/private/tmp/claude-501/s/746151004303/scratchpad/new/AnimeStriker
+/private/tmp/claude-501/s/746151004303/scratchpad/new/AnimeStriker.deps.json
+/private/tmp/claude-501/s/746151004303/scratchpad/new/AnimeStriker.runtimeconfig.json
+/private/tmp/claude-501/s/746151004303/scratchpad/new/AnimeStriker.dll
+/private/tmp/claude-501/s/746151004303/scratchpad/new/AnimeStriker.pdb
+/Users/kinetic/workspace/AnimeStriker/obj/Release/net11.0/AnimeStriker.sourcelink.json

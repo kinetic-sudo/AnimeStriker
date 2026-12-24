@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AnimeStriker")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1a5a4f025661b9e5d1422c34c59f78f424a11f3a")]
 [assembly: System.Reflection.AssemblyProductAttribute("AnimeStriker")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AnimeStriker")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

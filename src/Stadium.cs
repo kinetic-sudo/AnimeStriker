@@ -12,7 +12,7 @@ static class Stadium
     public static Vector3 Cam = new(0, -30, 13); public static float Tilt = .42f, F = 1300;
     static float cs, sn, shx, shy; public static float CosE => cs; public static float SinE => sn;
     public static Sky Sky = Sky.Day;
-    static Texture2D fans, cloud; static float cloudT;
+    static Texture2D fans, cloud, turf; static float cloudT;
 
     public static void Aim(Vector3 cam, float tilt, float f, float shake = 0)
     {
@@ -40,6 +40,9 @@ static class Stadium
             ImageDrawRectangle(ref img, x - 6, 30, 3, 5, C(40, 30, 50)); ImageDrawRectangle(ref img, x + 4, 30, 3, 5, C(40, 30, 50));
         }
         fans = LoadTextureFromImage(img); UnloadImage(img); GenTextureMipmaps(ref fans); SetTextureFilter(fans, TextureFilter.Trilinear); SetTextureWrap(fans, TextureWrap.Repeat);
+        // turf: fine upright blades, laid over the mowing stripes
+        img = GenImageColor(512, 512, C(0, 0, 0, 0)); for (int i = 0; i < 60000; i++) { int x = r.Next(512), y = r.Next(512), l = 2 + r.Next(6); var c = r.Next(2) == 0 ? C(12, 40, 14, 30 + r.Next(50)) : C(196, 224, 130, 16 + r.Next(38)); for (int j = 0; j < l; j++) ImageDrawPixel(ref img, x, (y + j) & 511, c); }
+        turf = LoadTextureFromImage(img); UnloadImage(img); GenTextureMipmaps(ref turf); SetTextureFilter(turf, TextureFilter.Trilinear); SetTextureWrap(turf, TextureWrap.Repeat);
         // soft flat-shaded cumulus
         img = GenImageColor(512, 256, C(0, 0, 0, 0)); (int x, int y, int rad)[] puff = { (110, 190, 50), (170, 150, 62), (240, 115, 78), (315, 135, 66), (380, 175, 54), (430, 200, 36), (70, 212, 32) };
         foreach (var (x, y, q) in puff) ImageDrawCircle(ref img, x, y, q, C(190, 205, 235)); foreach (var (x, y, q) in puff) ImageDrawCircle(ref img, x - 6, y - 9, (int)(q * .86f), C(255, 255, 255));
@@ -69,9 +72,9 @@ static class Stadium
     {
         float hz = Math.Clamp(P(0, 400, 0).Y, 0, H); if (P(0, 60, 17).Y > -10) DrawSky(MathF.Max(hz, 40));
         // far stand: back wall, roof, rows of fans
-        const float HX = Match.HX, HY = Match.HY; float y0 = HY + 7, x0 = -75, x1 = 75;
+        const float HX = Match.HX, HY = Match.HY; float y0 = HY + 7, x0 = -90, x1 = 90;
         void Wall(float xa, float xb, float y, float za, float zb, Color c) { var a = P(xa, y, zb); var b = P(xb, y, za); Rect(a.X, a.Y, b.X - a.X, b.Y - a.Y, c); }
-        Wall(x0, x1, y0 + 17, 0, 17, Lit(C(70, 78, 120))); Wall(x0, x1, y0 + 15, 16.4f, 17.8f, Lit(C(235, 240, 250))); for (int i = -7; i <= 7; i++) Wall(i * 10 - .2f, i * 10 + .2f, y0 + 14.5f, 9, 17, Lit(C(200, 208, 228)));
+        Wall(x0, x1, y0 + 17, 0, 17, Lit(C(70, 78, 120))); Wall(x0, x1, y0 + 15, 16.4f, 17.8f, Lit(C(235, 240, 250))); for (int i = -8; i <= 8; i++) Wall(i * 10 - .2f, i * 10 + .2f, y0 + 14.5f, 9, 17, Lit(C(200, 208, 228)));
         for (int r = 11; r >= 0; r--) Row(x0, x1, y0 + 2 + r * 1.15f, 1.7f + r * .82f, r, cheer, m);
         // side stands
         foreach (int sd in new[] { -1, 1 }) for (int k = 0; k < 11; k++)
@@ -81,34 +84,33 @@ static class Stadium
                 for (int q = 26; q >= 0; q--) { float yy = -HY - 6 + q * 2.4f; Fan(new(xa + sd * .5f, yy, z), q * 7 + r * 5, r, cheer, m); }
             }
         // ground
-        var g1 = Lit(Sky == Sky.Night ? C(66, 168, 96) : C(94, 186, 78)); var g2 = Lit(Sky == Sky.Night ? C(54, 150, 88) : C(78, 170, 70)); var run = Lit(C(206, 98, 74));
-        Quad(P(-49, y0 + .3f), P(49, y0 + .3f), P(49, -HY - 12), P(-49, -HY - 12), run); Quad(P(-HX - 4.5f, HY + 4), P(HX + 4.5f, HY + 4), P(HX + 4.5f, -HY - 4), P(-HX - 4.5f, -HY - 4), g2);
-        for (int i = 0; i < 16; i++) { float a = -HX + i * 5; Quad(P(a, HY + 4), P(a + 5, HY + 4), P(a + 5, -HY - 4), P(a, -HY - 4), i % 2 == 0 ? g1 : g2); }
-        // drifting cloud shadows and grass strokes give the painted look
-        if (Sky != Sky.Night) for (int i = 0; i < 4; i++) { float cx = (Hash(i + 40) * 130 + Time * .9f) % 130 - 65, cy = -18 + 13 * i; for (int k = 0; k < 4; k++) { var p = P(cx + k * 4.5f, cy + (k % 2) * 1.8f); float s = Scale(cy); DrawEllipse((int)p.X, (int)p.Y, 6.5f * s, 6.5f * s * sn * .55f, C(20, 80, 60, 20)); } }
-        for (int i = 0; i < 900; i++)
-        {
-            float x = Hash(i) * 88 - 44, y = Hash(i + 3000) * 56 - 28; var p = P(x, y); if (p.X < -5 || p.X > W + 5 || p.Y < 0 || p.Y > H + 5) continue; float s = Scale(y); var c = i % 3 == 0 ? A(C(200, 240, 130), .38f) : A(C(30, 110, 60), .32f);
-            DrawLineEx(p, p + new Vector2(-.05f, -.2f) * s, MathF.Max(1, .035f * s), c); DrawLineEx(p, p + new Vector2(.09f, -.16f) * s, MathF.Max(1, .035f * s), c);
-        }
-        Lines(); Boards(y0 - 1.5f);
+        var g1 = Lit(Sky == Sky.Night ? C(52, 122, 66) : C(92, 146, 62)); var g2 = Lit(Sky == Sky.Night ? C(44, 108, 58) : C(78, 130, 54)); var run = Lit(C(58, 82, 62));
+        Quad(P(-HX - 9, y0 + .3f), P(HX + 9, y0 + .3f), P(HX + 9, -HY - 14), P(-HX - 9, -HY - 14), run); Quad(P(-HX - 4.5f, HY + 4), P(HX + 4.5f, HY + 4), P(HX + 4.5f, -HY - 4), P(-HX - 4.5f, -HY - 4), g2);
+        for (int i = 0; i < 20; i++) { float a = -HX + i * 5; Quad(P(a, HY + 4), P(a + 5, HY + 4), P(a + 5, -HY - 4), P(a, -HY - 4), i % 2 == 0 ? g1 : g2); }
+        Turf(P(0, HY + 4).Y); Lines(); Boards(y0 - 1.5f);
+    }
+    /// <summary>The camera never turns sideways, so each screen row shows one distance: grass is laid down as thin rows, each at its own scale.</summary>
+    static void Turf(float top)
+    {
+        const float step = 2, ppm = 34; float G(float sy) { float u = (H / 2 + shy - sy) / F; return Cam.Y + Cam.Z * (cs + u * sn) / (sn - u * cs); }
+        for (float sy = MathF.Max(0, top); sy < H; sy += step) { float y = G(sy), y2 = G(sy + step), s = Scale(y); DrawTexturePro(turf, new Rectangle((Cam.X - W / 2 / s) * ppm, -y * ppm, W / s * ppm, (y - y2) * ppm), new Rectangle(shx, sy, W, step), default, 0, White); }
     }
     static readonly Color[] rowTint = { C(255, 235, 235), C(230, 240, 255), C(255, 250, 220) };
-    static Color Tint(int r, int k, Match m) { var kit = Hash(k * 31 + r * 7) < .5f ? m.Teams[Hash(k / 6 * 3) < .5f ? 0 : 1].Kit : rowTint[(r + k) % 3]; return Lit(Mix(kit, Mix(C(70, 60, 130), White, .35f), .24f + r * .022f)); }
+    static Color Tint(int r, int k, Match m) { var kit = Hash(k * 31 + r * 7) < .5f ? m.Teams[Hash(k / 6 * 3) < .5f ? 0 : 1].Kit : rowTint[(r + k) % 3]; return Lit(Mix(kit, Mix(C(70, 60, 130), White, .15f), .42f + r * .03f)); }
     static void Row(float xa, float xb, float y, float z, int r, float cheer, Match m)
     {
         var a = P(xa, y, z); var b = P(xb, y, 0); if (a.Y > H || P(0, y, z + 1.6f).Y < -400) { } Rect(a.X, a.Y, b.X - a.X, MathF.Max(2, P(0, y, z - 1.1f).Y - a.Y), Lit(Mix(C(66, 74, 118), C(92, 102, 150), r % 2)));
-        for (int k = 0; k < 100; k++) { float x = xa + (k + .5f * (r % 2)) * 1.5f; var p = P(x, y, z); if (p.X < -40 || p.X > W + 40) continue; Fan(new(x, y, z), k * 3 + r * 11, r, cheer, m); }
+        for (int k = 0; k < 190; k++) { float x = xa + (k + .5f * (r % 2)) * .95f; var p = P(x, y, z); if (p.X < -40 || p.X > W + 40) continue; Fan(new(x, y, z), k * 3 + r * 11, r, cheer, m); }
     }
     static void Fan(Vector3 at, int k, int r, float cheer, Match m)
     {
-        if (Hash(k * 17 + r) < .06f) return; float hop = MathF.Max(0, MathF.Sin(Time * (5 + Hash(k) * 4) + k * 1.7f)) * (.04f + cheer * .4f); var p = P(at.X, at.Y, at.Z + hop); float s = Scale(at.Y, at.Z), w = 1.35f * s, h = 1.8f * s; if (p.X < -w || p.X > W + w || p.Y < 0 || p.Y - h > H) return;
+        if (Hash(k * 17 + r) < .06f) return; float hop = MathF.Max(0, MathF.Sin(Time * (5 + Hash(k) * 4) + k * 1.7f)) * (.04f + cheer * .4f); var p = P(at.X, at.Y, at.Z + hop); float s = Scale(at.Y, at.Z), w = .92f * s, h = 1.25f * s; if (p.X < -w || p.X > W + w || p.Y < 0 || p.Y - h > H) return;
         int id = (int)(Hash(k * 5 + r * 3) * 16) % 16; DrawTexturePro(fans, new Rectangle(id * 48, 0, 48, 64), new Rectangle(p.X - w / 2, p.Y - h, w, h), default, 0, Tint(r, k, m));
     }
     static void Boards(float y)
     {
         string[] ads = { "KAZE COLA", "RAMEN BOLT", "MOON BOOTS", "NEKO MART", "HYPER TEA", "STAR RAIL TOYS" }; Color[] cs = { C(230, 50, 70), C(30, 60, 150), C(250, 190, 40), C(30, 150, 130), C(120, 60, 180), C(240, 110, 40) };
-        for (int i = 0; i < 9; i++) { float a = -45 + i * 10; var p = P(a, y, 1.15f); var q = P(a + 9.9f, y, 0); if (q.X < 0 || p.X > W) continue; int k = (i + (int)(Time / 6)) % 6; Rect(p.X, p.Y, q.X - p.X, q.Y - p.Y, Lit(cs[k])); Rect(p.X, p.Y, q.X - p.X, 2, A(White, .6f)); Text(ads[k], (p.X + q.X) / 2, (p.Y + q.Y) / 2, (q.Y - p.Y) * .8f, Lit(White), .5f); }
+        for (int i = 0; i < 12; i++) { float a = -60 + i * 10; var p = P(a, y, 1.15f); var q = P(a + 9.9f, y, 0); if (q.X < 0 || p.X > W) continue; int k = (i + (int)(Time / 6)) % 6; Rect(p.X, p.Y, q.X - p.X, q.Y - p.Y, Lit(cs[k])); Rect(p.X, p.Y, q.X - p.X, 2, A(White, .6f)); Text(ads[k], (p.X + q.X) / 2, (p.Y + q.Y) / 2, (q.Y - p.Y) * .8f, Lit(White), .5f); }
     }
     static void Seg(float xa, float ya, float xb, float yb, float w = .13f)
     {
@@ -117,11 +119,12 @@ static class Stadium
     static void Arc(float x, float y, float r, float a0, float a1) { int n = 40; for (int i = 0; i < n; i++) { float a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; Seg(x + r * MathF.Cos(a), y + r * MathF.Sin(a), x + r * MathF.Cos(b), y + r * MathF.Sin(b)); } }
     static void Lines()
     {
-        const float X = Match.HX, Y = Match.HY; Seg(-X, Y, X, Y); Seg(-X, -Y, X, -Y); Seg(-X, -Y, -X, Y); Seg(X, -Y, X, Y); Seg(0, -Y, 0, Y); Arc(0, 0, 7, 0, MathF.Tau); var o = P(0, 0); float s = Scale(0); DrawEllipse((int)o.X, (int)o.Y, .25f * s, .12f * s, White);
+        const float X = Match.HX, Y = Match.HY, B = Match.Box; void Spot(float x) { var o = P(x, 0); float s = Scale(0); DrawEllipse((int)o.X, (int)o.Y, .2f * s, .1f * s, White); }
+        Seg(-X, Y, X, Y); Seg(-X, -Y, X, -Y); Seg(-X, -Y, -X, Y); Seg(X, -Y, X, Y); Seg(0, -Y, 0, Y); Arc(0, 0, 9.15f, 0, MathF.Tau); Spot(0);
         foreach (int d in new[] { -1, 1 })
         {
-            Seg(d * X, -11, d * (X - 11), -11); Seg(d * X, 11, d * (X - 11), 11); Seg(d * (X - 11), -11, d * (X - 11), 11); Seg(d * X, -6, d * (X - 4), -6); Seg(d * X, 6, d * (X - 4), 6); Seg(d * (X - 4), -6, d * (X - 4), 6);
-            float c = d > 0 ? MathF.PI : 0; Arc(d * (X - 7.5f), 0, 6, c - .95f, c + .95f); foreach (int e in new[] { -1, 1 }) Arc(d * X, e * Y, 1, d > 0 ? (e > 0 ? MathF.PI : MathF.PI / 2) : (e > 0 ? -MathF.PI / 2 : 0), d > 0 ? (e > 0 ? MathF.PI * 1.5f : MathF.PI) : (e > 0 ? 0 : MathF.PI / 2));
+            Seg(d * X, -20.16f, d * (X - B), -20.16f); Seg(d * X, 20.16f, d * (X - B), 20.16f); Seg(d * (X - B), -20.16f, d * (X - B), 20.16f); Seg(d * X, -9.16f, d * (X - 5.5f), -9.16f); Seg(d * X, 9.16f, d * (X - 5.5f), 9.16f); Seg(d * (X - 5.5f), -9.16f, d * (X - 5.5f), 9.16f);
+            float c = d > 0 ? MathF.PI : 0; Spot(d * (X - 11)); Arc(d * (X - 11), 0, 9.15f, c - .926f, c + .926f); foreach (int e in new[] { -1, 1 }) Arc(d * X, e * Y, 1, d > 0 ? (e > 0 ? MathF.PI : MathF.PI / 2) : (e > 0 ? -MathF.PI / 2 : 0), d > 0 ? (e > 0 ? MathF.PI * 1.5f : MathF.PI) : (e > 0 ? 0 : MathF.PI / 2));
         }
     }
     public static void CornerFlags(bool far)

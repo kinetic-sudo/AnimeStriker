@@ -2,7 +2,7 @@ using AnimeStriker;
 using static Raylib_cs.Raylib;
 using Raylib_cs;
 
-if (args.Contains("--sim")) { Tools.Simulate(); return; }
+if (args.Contains("--sim")) { int at = Array.IndexOf(args, "--sim"); int Arg(int i, int d) => args.Length > at + i && int.TryParse(args[at + i], out int v) ? v : d; Tools.Simulate(Arg(1, 40), Arg(2, -1)); return; }
 int wi = 1280, hi = 800;
 SetTraceLogLevel(TraceLogLevel.Warning);
 SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.VSyncHint | ConfigFlags.HighDpiWindow | ConfigFlags.ResizableWindow);

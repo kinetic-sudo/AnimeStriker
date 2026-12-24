@@ -10,10 +10,11 @@ enum Screen { Title, Teams, Versus, Play, Pause, Help, Bracket }
 class Game
 {
     public Screen Scr = Screen.Title; public Match M; public bool Quit; int sel, mine = 0, opp = 1, row; int diff = 1, len = 1, sky = 0; bool cup; int round; int[] draw = { 0, 1, 2, 3 }; string semi = ""; float t; Screen helpBack; bool lost;
-    Vector2 cam; float camZ = 13.5f, tilt = .4f, foc = 1270; bool demo = true; string[] diffN = { "EASY", "NORMAL", "HARD" }, lenN = { "SHORT 2x1:30", "NORMAL 2x2:30", "LONG 2x4:00" }, skyN = { "DAY", "SUNSET", "NIGHT" };
+    Vector2 cam; float camZ = 18, tilt = .4f, foc = 1420; bool demo = true; string[] diffN = { "EASY", "NORMAL", "HARD" }, lenN = { "SHORT 2x1:30", "NORMAL 2x2:30", "LONG 2x4:00" }, skyN = { "DAY", "SUNSET", "NIGHT" };
+    static int Cnt => Data.Teams.Length;
     static readonly float[] diffV = { .15f, .5f, .95f }, lenV = { 90, 150, 240 };
     public Game() => Demo();
-    void Demo() { int a = Rng.Next(4); M = new Match(Data.Teams[a], Data.Teams[(a + 1 + Rng.Next(3)) % 4], -1, .6f, 9999, false) { Quiet = false }; demo = true; }
+    void Demo() { int a = Rng.Next(Cnt); M = new Match(Data.Teams[a], Data.Teams[(a + 1 + Rng.Next(Cnt - 1)) % Cnt], -1, .6f, 9999, false) { Quiet = false }; demo = true; }
 
     // ---------------------------------------------------------------- input
     static bool K(params KeyboardKey[] k) { foreach (var x in k) if (IsKeyPressed(x)) return true; return false; }
@@ -47,8 +48,8 @@ class Game
             case Screen.Title: sel = (sel + ny + 4) % 4; if (Ok) { if (sel == 0) { cup = false; row = 0; Go(Screen.Teams); } else if (sel == 1) { cup = true; row = 0; Go(Screen.Teams); } else if (sel == 2) { helpBack = Screen.Title; Go(Screen.Help); } else Quit = true; } break;
             case Screen.Teams:
                 int rows = cup ? 4 : 5; row = (row + ny + rows) % rows; int id = cup && row > 0 ? row + 1 : row;
-                if (nx != 0) switch (id) { case 0: mine = (mine + nx + 4) % 4; if (opp == mine) opp = (opp + 1) % 4; break; case 1: do opp = (opp + nx + 4) % 4; while (opp == mine); break; case 2: diff = (diff + nx + 3) % 3; break; case 3: len = (len + nx + 3) % 3; break; case 4: sky = (sky + nx + 3) % 3; break; }
-                if (Back) { Go(Screen.Title); break; } if (Ok) { if (cup) { round = 0; lost = false; var o = Enumerable.Range(0, 4).Where(i => i != mine).OrderBy(_ => Rng.Next()).ToArray(); draw = new[] { mine, o[0], o[1], o[2] }; semi = ""; opp = o[0]; Go(Screen.Bracket); } else Go(Screen.Versus); } break;
+                if (nx != 0) switch (id) { case 0: mine = (mine + nx + Cnt) % Cnt; if (opp == mine) opp = (opp + 1) % Cnt; break; case 1: do opp = (opp + nx + Cnt) % Cnt; while (opp == mine); break; case 2: diff = (diff + nx + 3) % 3; break; case 3: len = (len + nx + 3) % 3; break; case 4: sky = (sky + nx + 3) % 3; break; }
+                if (Back) { Go(Screen.Title); break; } if (Ok) { if (cup) { round = 0; lost = false; var o = Enumerable.Range(0, Cnt).Where(i => i != mine).OrderBy(_ => Rng.Next()).ToArray(); draw = new[] { mine, o[0], o[1], o[2] }; semi = ""; opp = o[0]; Go(Screen.Bracket); } else Go(Screen.Versus); } break;
             case Screen.Bracket: if (t > .4f && Ok) { if (lost || round == 2) { Demo(); Go(Screen.Title); } else Go(Screen.Versus); } if (Back) { Demo(); Go(Screen.Title); } break;
             case Screen.Versus: if (t > 3.2f || t > .5f && Ok) StartMatch(); break;
             case Screen.Help: if (t > .2f && (Back || Ok)) { Scr = helpBack; t = 0; } break;
@@ -68,14 +69,14 @@ class Game
     }
     public void Camera(float dt, bool snap = false)
     {
-        var b = M.Ball; float tx = b.X, ty = b.Y, z = 13.5f, ti = .4f, f = 1270; if (M.Owner != null) tx += Match.Dir(M.Owner.Side) * 2.5f; bool cine = false;
+        var b = M.Ball; float tx = b.X, ty = b.Y, z = 18, ti = .4f, f = 1420; if (M.Owner != null) tx += Match.Dir(M.Owner.Side) * 4 + M.Owner.Vel.X * .35f; bool cine = false;
         if (Scr is Screen.Title or Screen.Help && helpBack == Screen.Title) { z = 7.5f; ti = .1f; f = 1250; tx = b.X * .8f; ty = -4; }
         else if (M.CutT >= 0) { tx = M.CutP.Pos.X; ty = M.CutP.Pos.Y; f = 2300; }
         else if (M.Phase == Phase.Goal && M.PhaseT > .9f) { tx = M.Scorer.Pos.X + 4.5f; ty = M.Scorer.Pos.Y; z = 6.5f; ti = .2f; f = 1900; cine = true; }
         else if (M.Phase == Phase.Replay && M.Rec.Count > 0) { var r = M.Rec[Math.Clamp(M.RepI, 0, M.Rec.Count - 1)].Ball; tx = r.X; ty = r.Y; z = 6.5f; ti = .2f; f = 1750; cine = true; }
         else if (M.Spec >= 0) f = 1500; else if (M.Phase == Phase.FullTime || M.Phase == Phase.HalfTime) { z = 7; ti = .1f; f = 1250; ty = -3; tx = 0; }
         float k = snap ? 1 : 1 - MathF.Exp(-dt * (cine ? 4.5f : 3.4f)); if (snap) k = 1; cam += (new Vector2(tx, ty) - cam) * k; camZ += (z - camZ) * k; tilt += (ti - tilt) * k; foc += (f - foc) * k;
-        float lim = Match.HX + 9 - W / 2 / (foc / 33); cam.X = Math.Clamp(cam.X, -MathF.Max(2, lim), MathF.Max(2, lim)); float back = camZ / MathF.Tan(tilt + (tilt < .3f ? .06f : .02f)); Stadium.Aim(new(cam.X, Math.Clamp(cam.Y, -15, 14) - MathF.Min(back, 34), camZ), tilt, foc * (H / 760), M.Shake);
+        float lim = Match.HX + 9 - W / 2 / (foc / 46); cam.X = Math.Clamp(cam.X, -MathF.Max(2, lim), MathF.Max(2, lim)); float back = camZ / MathF.Tan(tilt + (tilt < .3f ? .06f : .02f)); Stadium.Aim(new(cam.X, Math.Clamp(cam.Y, -Match.HY + 11, Match.HY - 11) - MathF.Min(back, 46), camZ), tilt, foc * (H / 760), M.Shake);
     }
 
     // ---------------------------------------------------------------- drawing
@@ -91,15 +92,15 @@ class Game
     void World()
     {
         bool rep = M.Phase == Phase.Replay && M.Rec.Count > 0; Snap sn = rep ? M.Rec[Math.Clamp(M.RepI, 0, M.Rec.Count - 1)] : default; var ball = rep ? sn.Ball : M.Ball; int spec = rep ? sn.Spec : M.Spec;
-        float cheer = M.Phase is Phase.Goal or Phase.FullTime ? 1 : MathF.Abs(ball.X) > 26 ? .35f : .08f; Stadium.Draw(M, cheer);
-        Span<Pose> ps = stackalloc Pose[14]; for (int i = 0; i < 14; i++) ps[i] = rep ? sn.P[i] : M.All[i].S; for (int i = 0; i < 14; i++) Rig.Shadow(ps[i]); Rig.BallShadow(ball);
+        float cheer = M.Phase is Phase.Goal or Phase.FullTime ? 1 : MathF.Abs(ball.X) > 34 ? .35f : .08f; Stadium.Draw(M, cheer);
+        Span<Pose> ps = stackalloc Pose[Match.N * 2]; for (int i = 0; i < Match.N * 2; i++) ps[i] = rep ? sn.P[i] : M.All[i].S; for (int i = 0; i < Match.N * 2; i++) Rig.Shadow(ps[i]); Rig.BallShadow(ball);
         bool ingame = !demo && !rep && Scr is Screen.Play or Screen.Pause; if (ingame && M.Ctrl != null && M.Phase is Phase.Play or Phase.Restart) Marker(M.Ctrl);
         if (ingame && M.Receiver is { Side: 0 } rc && rc != M.Ctrl) Ring(rc.Pos, A(White, .5f), .8f); Stadium.CornerFlags(true); for (int d = -1; d <= 1; d += 2) Stadium.Goal(d, false, M.Phase == Phase.Goal && ball.X * d > Match.HX ? MathF.Exp(-M.PhaseT * 3) * 2 : 0);
-        var ord = Enumerable.Range(0, 14).ToArray(); var ys = new float[14]; for (int i = 0; i < 14; i++) ys[i] = -ps[i].Pos.Y; Array.Sort(ys, ord); bool bd = false;
+        var ord = Enumerable.Range(0, Match.N * 2).ToArray(); var ys = new float[Match.N * 2]; for (int i = 0; i < Match.N * 2; i++) ys[i] = -ps[i].Pos.Y; Array.Sort(ys, ord); bool bd = false;
         foreach (int i in ord) { if (!bd && ps[i].Pos.Y < ball.Y) { Ball(ball, spec, rep); bd = true; } var p = M.All[i]; bool full = !rep && M.Spirit[p.Side] >= 1 && p == M.Owner && !p.Gk || M.CutT >= 0 && p == M.CutP; Rig.Draw(ps[i], p.Def, p.Team, p.Gk, full ? 1 : 0); }
         if (!bd) Ball(ball, spec, rep); for (int d = -1; d <= 1; d += 2) Stadium.Goal(d, true, 0); Stadium.CornerFlags(false);
         foreach (var f in M.Fxs) { var p = Stadium.P(f.P); float s = Stadium.Scale(f.P.Y, f.P.Z), k = f.Life / f.Max; if (f.Kind == 2) { DrawRing(p, (1 - k) * f.Size * s, (1 - k) * f.Size * s + k * 26, 0, 360, 48, A(f.C, k)); continue; } if (f.Kind == 1) { float a = f.Life * 7 + f.Size * 90; var u = new Vector2(MathF.Cos(a), MathF.Sin(a) * .7f) * f.Size * s; var w = new Vector2(-u.Y, u.X) * .6f; Quad(p + u, p + w, p - u, p - w, A(f.C, MathF.Min(1, k * 3))); } else Disc(p, f.Size * s * (.3f + .7f * k), A(f.C, MathF.Min(1, k * 1.6f))); }
-        for (int i = 0; i < 16; i++) { float a = Time * (.25f + Hash(i) * .2f) + i, x = (Hash(i * 3) * 1500 + Time * (40 + 50 * Hash(i + 5)) - Stadium.Cam.X * 14) % 1400; if (x < 0) x += 1400; float y = (Hash(i * 7) * 900 + Time * (30 + 30 * Hash(i))) % (H + 60) - 30; var u = new Vector2(MathF.Cos(a * 3), MathF.Sin(a * 2)) * (5 + 4 * Hash(i)); var w = new Vector2(-u.Y, u.X) * .5f; Quad(new Vector2(x - 60, y) + u, new Vector2(x - 60, y) + w, new Vector2(x - 60, y) - u, new Vector2(x - 60, y) - w, A(C(255, 200, 220), .75f)); }
+        if (Scr == Screen.Title) for (int i = 0; i < 16; i++) { float a = Time * (.25f + Hash(i) * .2f) + i, x = (Hash(i * 3) * 1500 + Time * (40 + 50 * Hash(i + 5)) - Stadium.Cam.X * 14) % 1400; if (x < 0) x += 1400; float y = (Hash(i * 7) * 900 + Time * (30 + 30 * Hash(i))) % (H + 60) - 30; var u = new Vector2(MathF.Cos(a * 3), MathF.Sin(a * 2)) * (5 + 4 * Hash(i)); var w = new Vector2(-u.Y, u.X) * .5f; Quad(new Vector2(x - 60, y) + u, new Vector2(x - 60, y) + w, new Vector2(x - 60, y) - u, new Vector2(x - 60, y) - w, A(C(255, 200, 220), .75f)); }
         if (Stadium.Sky == Sky.Sunset) GradV(0, 0, W, H, C(255, 150, 60, 34), C(140, 50, 140, 26)); if (Stadium.Sky == Sky.Night) { GradV(0, 0, W, H * .3f, C(16, 14, 70, 90), C(16, 14, 70, 0)); GradV(0, H * .6f, W, H * .4f, C(10, 10, 60, 0), C(10, 10, 60, 70)); }
         if (spec >= 0 && M.CutT < 0) SpeedLines(Stadium.P(ball), 330, A(White, .5f), 80); if (M.Flash > 0) Rect(0, 0, W, H, A(White, M.Flash));
     }
@@ -122,7 +123,7 @@ class Game
         if (al > 0)
         {
             Slant(24, 20, 470, 46, 14, A(Ink, .88f)); Slant(30, 24, 10, 38, 11, a.Kit); Slant(476, 24, 10, 38, 11, b.Kit); Text(a.Short, 62, 43, 27, White); Text(b.Short, 400, 43, 27, White); Slant(150, 20, 170, 46, 14, Paper); Text($"{M.Score[0]} - {M.Score[1]}", 242, 43, 33, Ink, .5f); Text($"{M.Minute}'", 360, 43, 22, Gold, .5f);
-            Gauge(24, H - 62, M.Spirit[0], a, false); Gauge(W - 324, H - 62, M.Spirit[1], b, true); Radar(); if (M.Ctrl != null && M.Phase is Phase.Play or Phase.Restart) { Text($"{M.Ctrl.Def.Number}  {M.Ctrl.Def.Name}", 40, H - 84, 21, White, 0, 2.5f); }
+            Gauge(24, H - 62, M.Spirit[0], a, false); Gauge(W - 324, H - 62, M.Spirit[1], b, true); Radar(); if (M.Ctrl != null && M.Phase is Phase.Play or Phase.Restart) { Text($"{M.Ctrl.Def.Number}  {M.Ctrl.Def.Name}", 40, H - 94, 21, White, 0, 2.5f); Rect(40, H - 76, 180, 6, A(Ink, .7f)); Rect(41, H - 75, 178 * M.Ctrl.Stam, 4, M.Ctrl.Stam < .25f ? C(255, 90, 70) : C(150, 235, 120)); }
             if (M.Phase == Phase.Restart && M.KSide == 0 && M.PhaseT > .8f) Text(M.Kind == Restart.FreeKick ? "J pass   L lob   hold K to shoot" : "Aim, then J pass or L lob", W / 2, H - 150, 20, White, .5f, 2.5f);
             else if (M.Clock < 14 && M.Half == 1 && M.Phase == Phase.Play) Text(M.Owner?.Side == 0 ? "J pass    K shoot (hold)    L lob    SHIFT sprint" : "J switch player    K slide tackle    SHIFT sprint", W / 2, H - 150, 20, White, .5f, 2.5f);
         }
@@ -167,29 +168,29 @@ class Game
     }
 
     // ---------------------------------------------------------------- menus
-    static void Backdrop(Color a, Color b) { GradV(0, 0, W, H, a, b); for (int i = -2; i < 14; i++) { float x = i * 130 + Time * 22 % 260; if ((i & 1) == 0) Quad(new(x + 160, 0), new(x + 230, 0), new(x - 20, H), new(x - 90, H), A(White, .06f)); } for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) Disc(new(W - 20 - x * 26 - (y % 2) * 13, 18 + y * 24), 8 - (x + y) * .5f, A(White, .1f)); }
+    static void Backdrop(Color a, Color b) { GradV(0, 0, W, H, a, b); for (int i = -2; i < Match.N * 2; i++) { float x = i * 130 + Time * 22 % 260; if ((i & 1) == 0) Quad(new(x + 160, 0), new(x + 230, 0), new(x - 20, H), new(x - 90, H), A(White, .06f)); } for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) Disc(new(W - 20 - x * 26 - (y % 2) * 13, 18 + y * 24), 8 - (x + y) * .5f, A(White, .1f)); }
     static void Item(string s, float x, float y, float w, bool on, float size = 28) { if (on) { float p = MathF.Sin(Time * 7) * 3; Slant(x - 6 + p, y - 24, w, 48, 14, Gold); Text(s, x + 26 + p, y, size, Ink); } else { Slant(x, y - 22, w - 24, 44, 13, A(Ink, .8f)); Text(s, x + 26, y, size - 2, White); } }
     void Title()
     {
-        GradV(0, 0, W * .62f, H, C(18, 16, 48, 0), C(18, 16, 48, 0)); DrawRectangleGradientEx(new Rectangle(0, 0, 760, H), A(C(20, 18, 56), .86f), A(C(20, 18, 56), .86f), A(C(20, 18, 56), 0), A(C(20, 18, 56), 0)); var cp = Data.Teams[(int)(Time / 7) % 4]; float k = OutBack((Time % 7) * 2.2f); Portrait.Draw(cp.Squad[6], cp, new(990 + 500 * (1 - k), H * .43f), 146, (int)(Time / 7) % 2, false, true, .35f);
+        GradV(0, 0, W * .62f, H, C(18, 16, 48, 0), C(18, 16, 48, 0)); DrawRectangleGradientEx(new Rectangle(0, 0, 760, H), A(C(20, 18, 56), .86f), A(C(20, 18, 56), .86f), A(C(20, 18, 56), 0), A(C(20, 18, 56), 0)); var cp = Data.Teams[(int)(Time / 7) % Cnt]; float k = OutBack((Time % 7) * 2.2f); Portrait.Draw(cp.Squad[^1], cp, new(990 + 500 * (1 - k), H * .43f), 146, (int)(Time / 7) % 2, false, true, .35f);
         Text("ANIME", 70, 118, 92, White, 0, 7, -4); Text("STRIKER", 84, 208, 122, Gold, 0, 8, -4, C(200, 40, 60)); string[] it = { "QUICK MATCH", "SAKURA CUP", "HOW TO PLAY", "QUIT" }; for (int i = 0; i < 4; i++) Item(it[i], 84 - i * 13, 352 + i * 58, 350, sel == i); Text("Arrows / WASD to choose    ENTER to confirm    M music    N mute", 48, H - 34, 17, A(White, .8f));
     }
     void Teams()
     {
-        var a = Data.Teams[mine]; var b = Data.Teams[opp]; Backdrop(Mix(a.Kit, Ink, .35f), Mix(a.Kit, C(20, 16, 50), .8f)); Text(cup ? "SAKURA CUP" : "QUICK MATCH", 48, 50, 42, White, 0, 4); if (!cup) Portrait.Draw(b.Squad[6], b, new(1085, H * .36f), 92, 0, false, true); Portrait.Draw(a.Squad[6], a, new(cup ? 960 : 790, H * .4f), cup ? 142 : 122, 0);
+        var a = Data.Teams[mine]; var b = Data.Teams[opp]; Backdrop(Mix(a.Kit, Ink, .35f), Mix(a.Kit, C(20, 16, 50), .8f)); Text(cup ? "SAKURA CUP" : "QUICK MATCH", 48, 50, 42, White, 0, 4); if (!cup) Portrait.Draw(b.Squad[^1], b, new(1085, H * .36f), 92, 0, false, true); Portrait.Draw(a.Squad[^1], a, new(cup ? 960 : 790, H * .4f), cup ? 142 : 122, 0);
         Rect(0, H - 216, W, 216, A(Ink, .9f)); Rect(0, H - 220, W, 4, Gold); string[] st = { "SPEED", "SHOOTING", "TECHNIQUE", "DEFENCE" }; float Av(TeamDef t, int s) => t.Squad.Average(p => s == 0 ? p.Speed : s == 1 ? p.Shot : s == 2 ? p.Tech : p.Def);
         void Stats(TeamDef t, float x) { Text(t.Name, x, H - 186, 30, White); Text(t.Motto, x, H - 156, 16, A(White, .7f)); for (int i = 0; i < 4; i++) { float y = H - 124 + i * 25; Text(st[i], x, y, 16, White); Rect(x + 112, y - 6, 170, 11, C(70, 64, 90)); Rect(x + 112, y - 6, 170 * Math.Clamp((Av(t, i) - .35f) / .5f, .08f, 1), 11, t.Glow); } }
-        Stats(a, 640); if (!cup) Stats(b, 960); Text("SPECIAL SHOT", 48, H - 186, 16, A(White, .7f)); Text(a.Special, 48, H - 156, 32, a.Glow); Text($"Captain: {a.Squad[6].Name}, number {a.Squad[6].Number}", 48, H - 120, 18, White); Text("Arrows change    ENTER start    ESC back", 48, H - 36, 17, A(White, .7f));
+        Stats(a, 640); if (!cup) Stats(b, 960); Text("SPECIAL SHOT", 48, H - 186, 16, A(White, .7f)); Text(a.Special, 48, H - 156, 32, a.Glow); Text($"Captain: {a.Squad[^1].Name}, number {a.Squad[^1].Number}", 48, H - 120, 18, White); Text("Arrows change    ENTER start    ESC back", 48, H - 36, 17, A(White, .7f));
         var l = new List<(string, string)> { ("YOUR TEAM", a.Name) }; if (!cup) l.Add(("RIVAL", b.Name)); l.Add(("LEVEL", diffN[diff])); l.Add(("LENGTH", lenN[len])); l.Add(("SKY", skyN[sky])); for (int i = 0; i < l.Count; i++) { float y = 122 + i * 62, x = 60 - i * 5; bool on = row == i; if (on) Slant(x - 8, y - 25, 500, 50, 14, Gold); else Slant(x, y - 23, 480, 46, 13, A(Ink, .75f)); var c = on ? Ink : White; Text(l[i].Item1, x + 24, y, 18, A(c, .75f)); Text((on ? "← " : "") + l[i].Item2 + (on ? " →" : ""), x + 325, y, 25, c, .5f); }
     }
     void Versus()
     {
-        var a = Data.Teams[mine]; var b = Data.Teams[opp]; float k = Ease(t * 3), o = OutBack((t - .3f) * 3); Quad(new(0, 0), new(W * .56f * k, 0), new(W * .44f * k, H), new(0, H), Mix(a.Kit, Ink, .15f)); Quad(new(W - W * .44f * k, 0), new(W, 0), new(W, H), new(W - W * .56f * k, H), Mix(b.Kit, Ink, .15f)); HorizLines(0, H, A(White, .25f), 30, 1); Portrait.Draw(a.Squad[6], a, new(300 - 700 * (1 - k), H * .42f), 140, 1); Portrait.Draw(b.Squad[6], b, new(W - 300 + 700 * (1 - k), H * .42f), 140, 1, false, true);
+        var a = Data.Teams[mine]; var b = Data.Teams[opp]; float k = Ease(t * 3), o = OutBack((t - .3f) * 3); Quad(new(0, 0), new(W * .56f * k, 0), new(W * .44f * k, H), new(0, H), Mix(a.Kit, Ink, .15f)); Quad(new(W - W * .44f * k, 0), new(W, 0), new(W, H), new(W - W * .56f * k, H), Mix(b.Kit, Ink, .15f)); HorizLines(0, H, A(White, .25f), 30, 1); Portrait.Draw(a.Squad[^1], a, new(300 - 700 * (1 - k), H * .42f), 140, 1); Portrait.Draw(b.Squad[^1], b, new(W - 300 + 700 * (1 - k), H * .42f), 140, 1, false, true);
         Quad(new(W * .56f - 6, 0), new(W * .56f + 6, 0), new(W * .44f + 6, H), new(W * .44f - 6, H), White); Text("VS", W / 2, H * .45f, 150 * MathF.Max(0, o), Gold, .5f, 9, -6); Rect(0, H - 130, W, 84, A(Ink, .9f)); Text(a.Name, 300, H - 88, 46, White, .5f); Text(b.Name, W - 300, H - 88, 46, White, .5f); if (cup) Text(round == 0 ? "SEMI-FINAL" : "FINAL", W / 2, 50, 36, White, .5f, 4);
     }
     void Bracket()
     {
-        var a = Data.Teams[mine]; Backdrop(C(120, 60, 150), C(30, 22, 70)); if (round == 2) { Backdrop(Mix(a.Kit, Gold, .4f), Mix(a.Kit, Ink, .5f)); SpeedLines(new(W / 2, H * .4f), 420, A(White, .35f), 70); Portrait.Draw(a.Squad[6], a, new(W / 2, H * .4f), 150, 2); for (int i = 0; i < 70; i++) { var p = new Vector2(Hash(i) * W, (Hash(i + 99) * H + Time * (90 + 90 * Hash(i * 3))) % H); Rect(p.X, p.Y, 9, 14 * MathF.Abs(MathF.Sin(Time * 4 + i)) + 2, i % 3 == 0 ? Gold : i % 3 == 1 ? a.Glow : White); } Text("CHAMPIONS!", W / 2, H - 170, 100, Gold, .5f, 8, -3); Text(a.Name + " win the Sakura Cup", W / 2, H - 88, 28, White, .5f, 3); Text("ENTER", W / 2, H - 40, 20, White, .5f, 2); return; }
+        var a = Data.Teams[mine]; Backdrop(C(120, 60, 150), C(30, 22, 70)); if (round == 2) { Backdrop(Mix(a.Kit, Gold, .4f), Mix(a.Kit, Ink, .5f)); SpeedLines(new(W / 2, H * .4f), 420, A(White, .35f), 70); Portrait.Draw(a.Squad[^1], a, new(W / 2, H * .4f), 150, 2); for (int i = 0; i < 70; i++) { var p = new Vector2(Hash(i) * W, (Hash(i + 99) * H + Time * (90 + 90 * Hash(i * 3))) % H); Rect(p.X, p.Y, 9, 14 * MathF.Abs(MathF.Sin(Time * 4 + i)) + 2, i % 3 == 0 ? Gold : i % 3 == 1 ? a.Glow : White); } Text("CHAMPIONS!", W / 2, H - 170, 100, Gold, .5f, 8, -3); Text(a.Name + " win the Sakura Cup", W / 2, H - 88, 28, White, .5f, 3); Text("ENTER", W / 2, H - 40, 20, White, .5f, 2); return; }
         Text("SAKURA CUP", W / 2, 70, 56, White, .5f, 5); void Box(string n, float x, float y, Color c, bool on) { Slant(x - 160, y - 28, 320, 56, 14, Ink); Slant(x - 154, y - 23, 14, 46, 11, c); Text(n, x, y, 26, on ? Gold : White, .5f); } var li = A(White, .7f);
         DrawLineEx(new(420, 220), new(W / 2, H / 2), 4, li); DrawLineEx(new(420, 330), new(W / 2, H / 2), 4, li); DrawLineEx(new(420, H - 330), new(W / 2, H / 2), 4, li); DrawLineEx(new(420, H - 220), new(W / 2, H / 2), 4, li); float[] ys = { 220, 330, H - 330, H - 220 }; for (int i = 0; i < 4; i++) Box(Data.Teams[draw[i]].Name, 300, ys[i] + (i > 1 ? 0 : 0), Data.Teams[draw[i]].Kit, i == 0); Text("FINAL", 860, H / 2 - 92, 28, Gold, .5f, 3); if (round >= 1) { Box(a.Name, 860, H / 2 - 40, a.Kit, true); Box(Data.Teams[opp].Name, 860, H / 2 + 34, Data.Teams[opp].Kit, false); } else Box(lost ? semi : "?", 860, H / 2, C(120, 120, 140), false);
         Text(lost ? "Knocked out. Train hard and come back." : round == 0 ? $"Semi-final: beat {Data.Teams[draw[1]].Name}" : "One match from glory", W / 2, H - 120, 28, White, .5f, 3); Text(lost ? "ENTER for menu" : "ENTER to play", W / 2, H - 70, 20, White, .5f, 2);
@@ -198,7 +199,7 @@ class Game
     {
         Rect(0, 0, W, H, A(C(16, 14, 40), .88f)); Text("HOW TO PLAY", 70, 62, 48, Gold); (string, string, string)[] r = { ("Arrows / WASD", "Move and aim", "Left stick"), ("Shift", "Sprint", "RB / RT"), ("J  or  Z", "Pass, or switch player when defending", "A"), ("K  or  X", "Hold to shoot, or slide tackle when defending", "B / X"), ("L  or  C", "Lob or cross", "Y"), ("SPACE", "Special shot, when the SPIRIT bar is full", "LT"), ("Esc  or  P", "Pause", "Start"), ("M / N", "Music / all sound", "") };
         Text("KEYS", 70, 122, 18, A(White, .6f)); Text("GAMEPAD", 1010, 122, 18, A(White, .6f)); for (int i = 0; i < r.Length; i++) { float y = 158 + i * 45; if (i % 2 == 0) Rect(56, y - 21, W - 112, 42, A(White, .07f)); Text(r[i].Item1, 70, y, 23, White); Text(r[i].Item2, 330, y, 21, White); Text(r[i].Item3, 1010, y, 21, C(150, 220, 255)); }
-        string[] tips = { "You always attack to the right. Hold up or down while you shoot to pick a corner of the goal.", "Tap K as a pass or cross reaches you for a first-time volley or header.", "Good passes, tackles and shots fill the SPIRIT bar. The special works once you are past halfway." }; for (int i = 0; i < 3; i++) Text(tips[i], 70, 542 + i * 30, 19, Paper); Text("ENTER to go back", W - 60, H - 36, 20, Gold, 1);
+        string[] tips = { "The thin green bar is stamina, so sprint in bursts. You attack to the right. Hold up or down while you shoot to pick a corner of the goal.", "Tap K as a pass or cross reaches you for a first-time volley or header.", "Good passes, tackles and shots fill the SPIRIT bar. The special works once you are past halfway." }; for (int i = 0; i < 3; i++) Text(tips[i], 70, 542 + i * 30, 19, Paper); Text("ENTER to go back", W - 60, H - 36, 20, Gold, 1);
     }
     void Pause() { Rect(0, 0, W, H, A(Ink, .6f)); Text("PAUSED", W / 2, H * .28f, 70, White, .5f, 6); string[] it = { "RESUME", "HOW TO PLAY", "LEAVE MATCH" }; for (int i = 0; i < 3; i++) Item(it[i], W / 2 - 170, H * .42f + i * 58, 340, sel == i); }
 
