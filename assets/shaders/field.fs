@@ -1,0 +1,2 @@
+// drawn once: the slow variations of the turf (red: brightness, green: which copy of the scan, blue: worn earth, alpha: tarmac), so that the pitch itself stays cheap
+in vec2 vU; out vec4 o; void main() { vec2 p = (vU - .5) * vec2(150.0, 100.0), q = abs(p), wear = vec2((q.x - 46.5) / 4.0, p.y / 4.5); o = vec4((.80 + .40 * fbm(p * .16) + .14 * (noise(p * 1.7) - .5)) * .5, smoothstep(.35, .65, noise(p * .45)), .38 * exp(-dot(wear, wear)) * smoothstep(.3, .8, noise(p * 2.6)), .8 + .2 * fbm(p * 2.0)); }

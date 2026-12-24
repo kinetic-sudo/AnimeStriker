@@ -20,6 +20,6 @@ static class Portrait
     {
         var tex = Art(d.Name);
         if (tex.Id != 0) { float w = s * 5, h = w * tex.Height / tex.Width; DrawTexturePro(tex, new Rectangle(0, 0, flip ? -tex.Width : tex.Width, tex.Height), new Rectangle(c.X, c.Y + MathF.Sin(Time * 2.2f) * .012f * s, w, h), new(w / 2, h * .36f), 0, White); return; }
-        World3D.Bust(d, t, c, s, mood, gk, flip, burn);
+        World3D.Bust(d, t, c, s, mood, gk, flip);
     }
 }

@@ -10,7 +10,7 @@ SetConfigFlags(ConfigFlags.Msaa4xHint | (bench ? 0 : ConfigFlags.VSyncHint) | Co
 InitWindow(wi, hi, "Anime Striker");
 SetWindowMinSize(960, 540); SetExitKey(KeyboardKey.Null); SetTargetFPS(60);
 Gfx.LoadFont(); World3D.Load();
-if (args.Contains("--shots")) { Tools.Shots(args[Array.IndexOf(args, "--shots") + 1]); CloseWindow(); return; }
+if (args.Contains("--shots")) { int at = Array.IndexOf(args, "--shots"); Tools.Shots(args[at + 1], args.Length > at + 2 && int.TryParse(args[at + 2], out int part) ? part : -1); CloseWindow(); return; }
 if (bench) { Tools.Bench(); CloseWindow(); return; }
 Audio.Init();
 var game = new Game();

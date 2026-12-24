@@ -14,7 +14,7 @@ class PlayerDef
 }
 class TeamDef
 {
-    public string Name, Short, Special, SpecialJp, Motto; public Element El;
+    public string Name, Short, Special, Motto; public Element El;
     public Color Kit, Trim, Shorts, Sock, GkKit, Glow;
     public PlayerDef[] Squad; // 0 keeper, 1-4 defenders, 5-7 midfield, 8-9 wingers, 10 striker (captain)
 }
@@ -29,7 +29,7 @@ static class Data
 
     public static readonly TeamDef[] Teams =
     {
-        new() { Name = "SORA FC", Short = "SOR", Special = "GALE PIERCER", SpecialJp = "疾風一閃", El = Element.Wind, Motto = "Fast feet, faster wind",
+        new() { Name = "SORA FC", Short = "SOR", Special = "GALE PIERCER", El = Element.Wind, Motto = "Fast feet, faster wind",
             Kit = C(38,120,235), Trim = C(255,255,255), Shorts = C(245,248,255), Sock = C(38,120,235), GkKit = C(255,170,40), Glow = C(120,255,225),
             Squad = new[] {
                 P("GOTO", 1, Hair.Buzz, C(60,50,60), C(90,60,40), Tan, .5f,.3f,.5f,.8f),
@@ -43,7 +43,7 @@ static class Data
                 P("NIKHIL", 9, Hair.Curly, C(36,28,36), C(120,80,40), Brown, .85f,.7f,.7f,.4f),
                 P("MINATO", 11, Hair.Tail, C(235,200,110), C(60,160,110), Fair, .9f,.6f,.75f,.4f),
                 P("HAYATE", 10, Hair.Spiky, C(40,95,215), C(40,190,235), Fair, .95f,.9f,.9f,.4f, true) } },
-        new() { Name = "HOMURA SC", Short = "HOM", Special = "CRIMSON COMET", SpecialJp = "紅蓮一閃", El = Element.Fire, Motto = "Burn until the whistle",
+        new() { Name = "HOMURA SC", Short = "HOM", Special = "CRIMSON COMET", El = Element.Fire, Motto = "Burn until the whistle",
             Kit = C(222,40,48), Trim = C(30,24,34), Shorts = C(34,28,40), Sock = C(222,40,48), GkKit = C(90,200,90), Glow = C(255,130,40),
             Squad = new[] {
                 P("BANDO", 1, Hair.Curly, C(110,50,40), C(90,60,40), Tan, .5f,.4f,.4f,.85f),
@@ -57,7 +57,7 @@ static class Data
                 P("SURAJ", 10, Hair.Spiky, C(40,30,36), C(170,90,40), Brown, .85f,.75f,.75f,.45f),
                 P("TETSU", 11, Hair.Spiky, C(250,215,120), C(200,70,50), Fair, .8f,.75f,.6f,.5f),
                 P("KAGURA", 9, Hair.Spiky, C(215,45,40), C(255,150,30), Tan, .85f,1f,.75f,.5f) } },
-        new() { Name = "NARUKAMI UTD", Short = "NAR", Special = "THUNDER LANCE", SpecialJp = "雷槍一閃", El = Element.Thunder, Motto = "Strike once, strike first",
+        new() { Name = "NARUKAMI UTD", Short = "NAR", Special = "THUNDER LANCE", El = Element.Thunder, Motto = "Strike once, strike first",
             Kit = C(250,205,40), Trim = C(40,34,70), Shorts = C(44,38,78), Sock = C(250,205,40), GkKit = C(200,205,220), Glow = C(200,140,255),
             Squad = new[] {
                 P("ENDO", 1, Hair.Tail, C(70,60,90), C(90,80,160), Fair, .55f,.3f,.5f,.85f),
@@ -71,7 +71,7 @@ static class Data
                 P("TEO", 8, Hair.Curly, C(90,60,40), C(90,120,70), Tan, .86f,.7f,.72f,.42f),
                 P("LUCA", 11, Hair.Long, C(245,225,150), C(80,160,220), Fair, .85f,.65f,.75f,.45f),
                 P("RAIDEN", 9, Hair.Swept, C(245,220,80), C(160,90,240), Fair, .92f,.92f,.85f,.45f) } },
-        new() { Name = "YUKIHANA", Short = "YUK", Special = "GLACIER BLOOM", SpecialJp = "氷華一閃", El = Element.Ice, Motto = "Cold heads win matches",
+        new() { Name = "YUKIHANA", Short = "YUK", Special = "GLACIER BLOOM", El = Element.Ice, Motto = "Cold heads win matches",
             Kit = C(240,246,255), Trim = C(100,80,200), Shorts = C(100,80,200), Sock = C(240,246,255), GkKit = C(240,110,150), Glow = C(150,220,255),
             Squad = new[] {
                 P("SHIRO", 1, Hair.Long, C(235,240,250), C(100,140,200), Fair, .55f,.3f,.6f,.95f),
@@ -86,7 +86,7 @@ static class Data
                 P("SAM", 11, Hair.Curly, C(200,120,70), C(90,150,110), Fair, .8f,.7f,.75f,.55f),
                 P("FUYUKI", 10, Hair.Long, C(190,215,250), C(110,90,230), Fair, .88f,.92f,.95f,.55f) } },
         // a mountain-monastery club: night kits, long scarves, silent passing
-        new() { Name = "TSUKIKAGE", Short = "TSU", Special = "ECLIPSE STEP", SpecialJp = "月影一閃", El = Element.Shadow, Motto = "Seen only after the goal",
+        new() { Name = "TSUKIKAGE", Short = "TSU", Special = "ECLIPSE STEP", El = Element.Shadow, Motto = "Seen only after the goal",
             Kit = C(58,44,104), Trim = C(140,240,200), Shorts = C(34,28,58), Sock = C(58,44,104), GkKit = C(230,120,90), Glow = C(140,240,200),
             Squad = new[] {
                 P("IWAO", 1, Hair.Buzz, C(70,64,80), C(100,90,120), Tan, .55f,.3f,.55f,.88f),
@@ -101,7 +101,7 @@ static class Data
                 P("MIKA", 11, Hair.Tail, C(170,110,130), C(170,90,130), Fair, .94f,.64f,.78f,.4f),
                 P("SHION", 13, Hair.Tail, C(150,44,104), C(120,230,190), Tan, 1f,.84f,.94f,.42f, gear: Gear.Scarf) } },
         // a harbour-town club of sailors and dock workers
-        new() { Name = "SANGO ROVERS", Short = "SAN", Special = "MAELSTROM DRIVE", SpecialJp = "海嵐一閃", El = Element.Tide, Motto = "No storm, no story",
+        new() { Name = "SANGO ROVERS", Short = "SAN", Special = "MAELSTROM DRIVE", El = Element.Tide, Motto = "No storm, no story",
             Kit = C(20,140,146), Trim = C(255,130,104), Shorts = C(248,240,222), Sock = C(20,140,146), GkKit = C(245,215,90), Glow = C(90,225,240),
             Squad = new[] {
                 P("BRAM", 1, Hair.Buzz, C(150,90,60), C(90,120,130), Fair, .5f,.4f,.45f,.9f),
