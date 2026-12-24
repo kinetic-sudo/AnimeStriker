@@ -29,7 +29,9 @@ static unsafe class World3D
     static Seat[] seats; static Vector3 cam, sunD, sunC, hazeC; static float px, shSoft = 1.2f / ShSize;
     static Target view, half, half2, bust, crowdPic; static readonly Target[] glow = new Target[5];
     /// <summary>How sharp the 3D picture is compared with the window: 1 = every pixel. Lower is faster.</summary>
-    public static float Sharp = .8f;
+    public static float Sharp = .75f; static int slow, seen;
+    /// <summary>If most of the last 90 frames missed 60 a second, the 3D picture is drawn a little smaller. Menus and text stay sharp.</summary>
+    static void Pace() { if (GetFrameTime() > .0177f) slow++; if (++seen < 90) return; if (slow > 55 && Sharp > .5f) Sharp = MathF.Max(.5f, Sharp - .07f); slow = seen = 0; }
 
     // ---------------------------------------------------------------- loading
     public static void Load()
@@ -196,7 +198,7 @@ static unsafe class World3D
     static Env env; static Vector4 stand; static float envRot;
     static void Weather()
     {
-        env = Sky3((int)Stadium.Sky); night = Stadium.Sky == AnimeStriker.Sky.Night ? 1 : 0; (sunD, sunC, exposure, hazeC) = Stadium.Sky switch { AnimeStriker.Sky.Day => (new Vector3(-.52f, -.50f, .92f), new Vector3(1, .94f, .85f) * 13.5f, .54f, new Vector3(.85f, .98f, 1.15f)), AnimeStriker.Sky.Sunset => (new Vector3(.95f, -.42f, .46f), new Vector3(1, .76f, .52f) * 14, .72f, new Vector3(1.15f, .85f, .62f)), _ => (new Vector3(-.75f, -.60f, .85f), new Vector3(1, 1.01f, 1.05f) * 5.2f, .82f, new Vector3(.10f, .115f, .15f)) };
+        env = Sky3((int)Stadium.Sky); night = Stadium.Sky == AnimeStriker.Sky.Night ? 1 : 0; (sunD, sunC, exposure, hazeC) = Stadium.Sky switch { AnimeStriker.Sky.Day => (new Vector3(-.52f, -.50f, .92f), new Vector3(1, .94f, .85f) * 13.5f, .54f, new Vector3(.85f, .98f, 1.15f)), AnimeStriker.Sky.Sunset => (new Vector3(.95f, -.42f, .46f), new Vector3(1, .86f, .70f) * 15, .74f, new Vector3(1.15f, .85f, .62f)), _ => (new Vector3(-.75f, -.60f, .85f), new Vector3(1, 1.01f, 1.05f) * 5.2f, .82f, new Vector3(.10f, .115f, .15f)) };
         sunD = Vector3.Normalize(sunD); l2D[0] = Vector3.Normalize(new(.75f, -.60f, .85f)); l2D[1] = Vector3.Normalize(new(-.7f, .7f, .8f)); l2D[2] = Vector3.Normalize(new(.7f, .7f, .8f)); l2C = new Vector3(1, 1.01f, 1.05f) * 2.6f; envRot = env.SunU - MathF.Atan2(sunD.Y, sunD.X) / MathF.Tau; stand = new(Stadium.Sky == AnimeStriker.Sky.Day ? 1 : 0, 25, Stadium.Sky == AnimeStriker.Sky.Night ? .0012f : .0016f, shSoft);
     }
     /// <summary>Everything a program needs to know about the camera and the light.</summary>
@@ -219,7 +221,7 @@ static unsafe class World3D
         if (!depth) { T("uCloth", 1, Tex("cloth_nor.jpg")); T("uText", 2, textTex); } else T("uTex", 0, Tex("face.png")); Go(meshes[(gk ? "KITGK" : "KIT") + l]); Skin(gk ? "LIMBSGK" : "LIMBS"); Skin("HEAD_" + k.Head);
         if (!depth) { T("uTex", 0, Tex("face.png")); Go(meshes["FACE_" + k.Head + l]); } if (k.Mesh != null) { T("uTex", 0, Tex("hair_" + k.Mesh + ".png")); if (!depth) { U("uCover", far ? 1 : 0); GL.Disable(GL.CULL); } Go(meshes[$"HAIR_{k.Head}_{k.Mesh}"]); if (!depth) GL.Enable(GL.CULL); }
     }
-    static Vector3 Mood(in Pose s, int mood) => mood == 2 || mood < 0 && s.Act == Act.Cheer ? new(1, 0, 0) : mood == 1 ? new(0, .55f, 0) : mood < 0 && s.Act is Act.Kick or Act.Slide or Act.Header or Act.Dive ? new(0, 1, 0) : new(0, mood < 0 ? Math.Clamp(s.Spd / 9, 0, .5f) : 0, 0);
+    static Vector3 Mood(in Pose s, int mood) => mood == 2 || mood < 0 && s.Act == Act.Cheer ? new(.6f, 0, 0) : mood == 1 ? new(0, .55f, 0) : mood < 0 && s.Act is Act.Kick or Act.Slide or Act.Header or Act.Dive ? new(0, 1, 0) : new(0, mood < 0 ? Math.Clamp(s.Spd / 9, 0, .5f) : 0, 0);
     static Matrix4x4 spin = Matrix4x4.Identity; static Vector3 lastBall;
     static void BallBones(Vector3 b) { const float r = .118f; var q = spin; bones[0] = new(q.M11 * r, q.M21 * r, q.M31 * r, b.X); bones[1] = new(q.M12 * r, q.M22 * r, q.M32 * r, b.Y); bones[2] = new(q.M13 * r, q.M23 * r, q.M33 * r, b.Z + r - Match.R); }
     static void Static(string name, Vector3 at = default, float yaw = 0) { U("uAt", new Vector4(at, yaw)); Go(meshes[name]); }
@@ -247,9 +249,9 @@ static unsafe class World3D
     public static void Draw(Match m, ReadOnlySpan<Pose> ps, Vector3 ball, float cheer, float bulge, int bulgeSide, Player mark, Player recv, float blurK, float focusD, float flash)
     {
         var mv = ball - lastBall; lastBall = ball; float ml = mv.Length(); if (ml is > .0005f and < 3) { var ax = Vector3.Cross(Vector3.UnitZ, mv); if (ax.LengthSquared() > 1e-8f) spin *= Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(ax), MathF.Min(ml / .118f, .9f)); }
-        Rlgl.DrawRenderBatchActive(); Resize(); Weather(); float ta = MathF.Max(.10f, Stadium.Tilt); var focus = new Vector2(Stadium.Cam.X, Math.Clamp(Stadium.Cam.Y + MathF.Min(Stadium.Cam.Z / MathF.Tan(ta), 50), -28, 28)); Lens(focus); stand.W = shSoft; CrowdPictures(m);
+        Rlgl.DrawRenderBatchActive(); Pace(); Resize(); Weather(); float ta = MathF.Max(.10f, Stadium.Tilt); var focus = new Vector2(Stadium.Cam.X, Math.Clamp(Stadium.Cam.Y + MathF.Min(Stadium.Cam.Z / MathF.Tan(ta), 50), -28, 28)); Lens(focus); stand.W = shSoft; CrowdPictures(m);
         // 1. what the key light can see
-        State(false); GL.BindFramebuffer(GL.FBO, shFbo); GL.Viewport(0, 0, ShSize, ShSize); GL.Clear(GL.DBIT); GL.Disable(GL.CULL); Use(actorD); U("uLP", lp); U("uDepthOnly", 1); U("uFace", Vector3.Zero); for (int i = 0; i < ps.Length; i++) { if (Vector2.Distance(ps[i].Pos, focus) > 48) continue; Bones(ps[i]); U("uBone", bones); Person(m.All[i].Def, m.All[i].Gk, !Close(ps[i].Pos), true); }
+        State(false); GL.BindFramebuffer(GL.FBO, shFbo); GL.Viewport(0, 0, ShSize, ShSize); GL.Clear(GL.DBIT); GL.Disable(GL.CULL); Use(actorD); U("uLP", lp); U("uDepthOnly", 1); U("uFace", Vector3.Zero); for (int i = 0; i < ps.Length; i++) { if (Vector2.Distance(ps[i].Pos, focus) > 48) continue; Bones(ps[i]); U("uBone", bones); Person(m.All[i].Def, m.All[i].Gk, cam.Z > 9 || !Close(ps[i].Pos), true); } // from the match camera nobody can tell that the shadows use lighter models
         BallBones(ball); U("uBone", bones); Go(meshes["BALL"]); Use(scene); U("uLP", lp); U("uDepthOnly", 1); U("uTime", Time % 1000); U("uBulge", Vector4.Zero); foreach (int s in new[] { -1, 1 }) { Static("GOAL", new(s * Match.HX, 0, 0), s < 0 ? MathF.PI : 0); foreach (int t in new[] { -1, 1 }) Static("FLAG", new(s * Match.HX, t * Match.HY, 0)); }
         // 2. the picture, nearest things first so that hidden grass and crowd are never shaded
         view.Begin(); State(true); Common(actor); U("uDepthOnly", 0); U("uWet", night > 0 ? .7f : .5f); U("uEncode", 0);
@@ -266,7 +268,7 @@ static unsafe class World3D
         void Step(Target to, Target from, float mode, float k) { to.Bind(); T("uTex", 0, from.Tex); U("uStep", new Vector4(1f / from.W, 1f / from.H, mode, k)); Full(); } Step(glow[0], view, 3, 0); for (int i = 1; i < 5; i++) Step(glow[i], glow[i - 1], 1, 0); GL.Enable(GL.BLEND); GL.BlendFunc(1, 1); for (int i = 4; i > 0; i--) Step(glow[i - 1], glow[i], 2, .8f); GL.Disable(GL.BLEND);
         GL.BindFramebuffer(GL.FBO, 0); GL.Viewport(0, 0, GetRenderWidth(), GetRenderHeight()); Use(lens); T("uTex", 0, view.Tex); T("uAO", 1, half2.Tex); T("uGlowT", 2, glow[0].Tex); T("uDepth", 3, view.Depth); U("uLens", ln); U("uDof", new Vector4(focusD, blurK, 1.2f, 0)); U("uGrade", new Vector4(exposure, night > 0 ? .10f : .05f, .55f, flash)); U("uTime", Time % 1000); U("uCut", 0); Full(); Restore();
     }
-    static bool Close(Vector2 p) => Stadium.Scale(p.Y, 1) * Zoom * GetWindowScaleDPI().X > 150;
+    static bool Close(Vector2 p) => Stadium.Scale(p.Y, 1) * Zoom * GetWindowScaleDPI().X * Sharp > 150;
     static bool OnScreen(Vector2 p) { if (Stadium.Depth(p.Y, 1) < .5f) return false; var q = Stadium.P(p.X, p.Y, 1); float s = Stadium.Scale(p.Y, 1) * 2.2f; return q.X > -s && q.X < W + s && q.Y > -s && q.Y < H + s; }
 
     // ---------------------------------------------------------------- close-ups
