@@ -42,6 +42,8 @@ void main() {
         if (vS == 5) { c = mix(c, uTrim.rgb, smoothstep(.0085, .0065, abs(abs(vB.z - .468) - .013))); s.n = normalize(s.n + dFdx(vP) * 0.0 + vec3(-vR.y, vR.x, 0) * sin(atan(vR.y, vR.x) * 70.0) * .25 * near); s.rough = .9; }
         if (uFan > .5 && vS >= 4) c = mix(vec3(.02, .03, .07), vec3(.05), step(.5, fract(uNum.w * 3.7)));
         vec2 w = texture(uCloth, uv * 16.0).xy * 2.0 - 1.0; s.n = bump(s.n, vP, uv, w, .35 * near); s.base = c * (.93 + .07 * near * texture(uCloth, uv * 16.0).z); s.wrap = vec3(.06); s.f0 = vec3(.03);
+        // soft creases, stronger where the cloth hangs loose
+        if (vS == 1 || vS == 4) { vec2 q = vec2(uv.x * 7.0 + uv.y * 2.0, uv.y * 4.5 + abs(uv.x) * 5.0); float f = abs(noise(q + 3.0) - .5) + .5 * abs(noise(q * 2.3 + 11.0) - .5), k = smoothstep(.02, .004, px); vec3 dx = dFdx(vP), dy = dFdy(vP), a1 = cross(dy, n), b1 = cross(n, dx); float det = dot(dx, a1); s.n = normalize(s.n - (a1 * dFdx(f) + b1 * dFdy(f)) / (abs(det) + 1e-12) * sign(det) * .030 * k); s.base *= mix(1.0, .86 + .5 * min(f, .35), k); }
         s.ao = vS == 4 ? mix(1.0, .55, smoothstep(.86, .95, vB.z)) : vS == 1 ? mix(1.0, .72, smoothstep(.17, .24, abs(vB.y)) * smoothstep(1.46, 1.34, vB.z)) : 1.0; if (!gl_FrontFacing) { s.base *= .35; s.ao = .4; }
     } else if (vS == 6 || vS == 7) {
         float so = 1.0 - edge(vB.z - .0205);
@@ -50,10 +52,10 @@ void main() {
     } else if (vS == 8) { s.base = mix(vec3(.75), uTrim.rgb, smoothstep(-.2, .2, vR.z) * .8); s.rough = .85; }
     else if (vS == 9) { vec4 t9 = texture(uTex, vU); if (t9.a < .55) discard; vec3 c = lin(t9.rgb); vec2 e = fract(vU * 2.0); float iris = smoothstep(.02, .10, c.r - c.b) * smoothstep(.55, .4, c.g); c = mix(c * .82, uIris.rgb * (.25 + 1.6 * c.r), iris * uIris.a); s.base = c; s.rough = .06; s.f0 = vec3(.035); s.wrap = vec3(.1); s.ao = .62; }
     else if (vS == 10 || vS == 11) { vec4 t = texture(uTex, vU); a = t.a * (vS == 10 ? 1.0 : .9); s.base = vS == 11 ? vec3(.012) : uHair.rgb * .45; s.rough = .8; }
-    else if (vS == 12) { s.base = lin(texture(uTex, vU).rgb) * .75; s.rough = .25; s.ao = .35; }
+    else if (vS == 12) { float in_ = smoothstep(.105, .150, vB.x); s.base = lin(texture(uTex, vU).rgb) * mix(vec3(.10, .05, .05), vec3(.8), in_); s.rough = .35; s.ao = .15 + .35 * in_; }
     else if (vS == 13) {
-        vec4 t = texture(uTex, vU); a = t.a; float l = dot(t.rgb, vec3(.35, .5, .15)), m = dot(textureLod(uTex, vU, 5.0).rgb, vec3(.35, .5, .15)); s.base = uHair.rgb * (.35 + .9 * clamp(l / max(m, .06), 0.0, 2.0)); s.rough = .55; s.ao = .75; s.wrap = vec3(.25);
-        vec3 T = normalize(dFdx(vP) * dFdy(vU.x) - dFdy(vP) * dFdx(vU.x) + 1e-9); T = normalize(T - n * dot(T, n)); vec3 h = normalize(v + uSunD); float th = dot(T, h), sp = pow(max(1.0 - th * th, 0.0), 40.0); tr = sp * max(dot(n, uSunD) + .2, 0.0) * .22 * (.4 + l);
+        vec4 t = texture(uTex, vU); a = t.a; float l = dot(t.rgb, vec3(.35, .5, .15)), m = dot(textureLod(uTex, vU, 5.0).rgb, vec3(.35, .5, .15)); s.base = uHair.rgb * (.25 + .85 * pow(clamp(l / max(m, .06), 0.0, 2.0), 1.6)) * (.75 + .5 * noise(vec2(vU.x * 420.0, vU.y * 9.0)) * near + .25 * (1.0 - near)); s.rough = .72; s.f0 = vec3(.022); s.ao = .7; s.wrap = vec3(.2);
+        vec3 T = normalize(dFdx(vP) * dFdy(vU.x) - dFdy(vP) * dFdx(vU.x) + 1e-9); T = normalize(T - n * dot(T, n)); vec3 h = normalize(v + uSunD); float th = dot(T, h), sp = pow(max(1.0 - th * th, 0.0), 40.0); tr = sp * max(dot(n, uSunD) + .2, 0.0) * .13 * (.4 + l) * (.4 + 1.2 * noise(vec2(vU.x * 420.0, vU.y * 9.0)));
         if (uCover > .5) a = smoothstep(.25, .6, a);
     } else { // ball: white panels with a dark, curved pattern and thin seams
         vec3 q = normalize(vB); const float g = 1.618; float d1 = -1.0, d2 = -1.0; vec3 bn = q; vec3 ic[6] = vec3[6](vec3(0, 1, g), vec3(0, -1, g), vec3(1, g, 0), vec3(-1, g, 0), vec3(g, 0, 1), vec3(-g, 0, 1)); for (int i = 0; i < 6; i++) { vec3 c = normalize(ic[i]) * sign(dot(q, ic[i])); float d = dot(q, c); if (d > d1) { d2 = d1; d1 = d; bn = c; } else if (d > d2) d2 = d; }
