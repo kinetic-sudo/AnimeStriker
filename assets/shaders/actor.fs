@@ -1,6 +1,6 @@
 // Footballers: skin, eyes, hair and kit. Slots: 0 skin, 1 shirt, 2 collar, 3 cuff, 4 shorts, 5 sock, 6 boot, 7 sole, 8 glove, 9 eye, 10 brow, 11 lash, 12 teeth, 13 hair, 14 ball
 in vec3 vP, vN, vB, vR; in vec2 vU; in float vM; flat in int vS; out vec4 o;
-uniform sampler2D uTex, uCloth, uText; uniform vec4 uKit, uTrim, uShorts, uSock, uBoot, uHair, uIris, uSkin, uNum; uniform float uDesign, uWet, uFan, uCover, uBeard; // uNum: tens, units, name row, club
+uniform sampler2D uTex, uCloth, uText; uniform vec4 uKit, uTrim, uShorts, uSock, uBoot, uHair, uIris, uSkin, uNum; uniform float uEncode, uDesign, uWet, uFan, uCover, uBeard; // uNum: tens, units, name row, club
 float word(vec2 p, vec2 c, vec2 half_, vec4 box) { vec2 q = (p - c) / half_ * .5 + .5; if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 0.0; return texture(uText, vec2(mix(box.x, box.z, q.x), mix(box.w, box.y, q.y))).r; }
 float digit(vec2 p, vec2 c, vec2 h, float d) { return d < -.5 ? 0.0 : word(p, c, h, vec4(d * .1, .8, (d + 1.0) * .1, 1.0)); }
 float number(vec2 p, vec2 c, float h) { vec2 k = vec2(h * .34, h * .5); return uNum.x < -.5 ? digit(p, c, k, uNum.y) : max(digit(p, c - vec2(h * .30, 0), k, uNum.x), digit(p, c + vec2(h * .30, 0), k, uNum.y)); }
@@ -54,5 +54,5 @@ void main() {
         vec3 q = normalize(vB); const float g = 1.618; float d1 = -1.0, d2 = -1.0; vec3 bn = q; vec3 ic[6] = vec3[6](vec3(0, 1, g), vec3(0, -1, g), vec3(1, g, 0), vec3(-1, g, 0), vec3(g, 0, 1), vec3(-g, 0, 1)); for (int i = 0; i < 6; i++) { vec3 c = normalize(ic[i]) * sign(dot(q, ic[i])); float d = dot(q, c); if (d > d1) { d2 = d1; d1 = d; bn = c; } else if (d > d2) d2 = d; }
         float seam = smoothstep(.0, .012, d1 - d2), pat = smoothstep(.945, .955, d1); vec3 star = cross(bn, q); s.base = mix(vec3(.82), uKit.rgb, smoothstep(.02, .0, abs(d1 - .90 - .03 * sin(atan(star.y, star.x + .001) * 3.0))) * .9); s.base = mix(s.base, vec3(.025), pat); s.base *= mix(.35, 1.0, seam); s.rough = .38; s.f0 = vec3(.045);
     }
-    if (a < .03) discard; float shade = sunlight(vP, gn); vec3 c = light(s, vP, gn, shade) + uSunC * shade * tr * uHair.rgb * 3.0; c = haze(c, vP); if (vS == 13 && uCover < .5) a = clamp((a - .4) / max(fwidth(a), .02) + .5, 0.0, 1.0); o = vec4(c, vS >= 10 && vS != 12 && vS != 14 ? a : 1.0);
+    if (a < .03) discard; float shade = sunlight(vP, gn); vec3 c = light(s, vP, gn, shade) + uSunC * shade * tr * uHair.rgb * 3.0; c = haze(c, vP); if (uEncode > .5) c = sqrt(clamp(c / 3.0, 0.0, 1.0)); if (vS == 13 && uCover < .5) a = clamp((a - .4) / max(fwidth(a), .02) + .5, 0.0, 1.0); o = vec4(c, vS >= 10 && vS != 12 && vS != 14 ? a : 1.0);
 }
