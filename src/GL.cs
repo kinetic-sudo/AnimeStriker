@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 namespace AnimeStriker;
+#pragma warning disable CS0649 // the function pointers are filled in by Init
 
 /// <summary>The few OpenGL calls that raylib does not wrap: floating-point multisampled targets, blits and packed vertex formats.</summary>
 static unsafe class GL

@@ -95,12 +95,10 @@ class Game
         float cheer = M.Phase is Phase.Goal or Phase.FullTime ? 1 : MathF.Abs(ball.X) > 34 ? .35f : .08f;
         Span<Pose> ps = stackalloc Pose[Match.N * 2]; for (int i = 0; i < Match.N * 2; i++) ps[i] = rep ? sn.P[i] : M.All[i].S;
         bool ingame = !demo && !rep && Scr is Screen.Play or Screen.Pause; var mark = ingame && M.Ctrl != null && M.Phase is Phase.Play or Phase.Restart ? M.Ctrl : null; var recv = ingame && M.Receiver is { Side: 0 } rc && rc != mark ? rc : null;
-        World3D.Draw(M, ps, ball, spec, cheer, M.Phase == Phase.Goal ? MathF.Exp(-M.PhaseT * 3) * 2 : 0, MathF.Sign(ball.X), mark, recv, p => !rep && M.Spirit[p.Side] >= 1 && p == M.Owner && !p.Gk || M.CutT >= 0 && p == M.CutP ? 1 : 0);
+        // close-ups are focused on the person or ball the camera follows; the match camera keeps everything sharp
+        bool goal = M.Phase == Phase.Goal && M.PhaseT > .9f, title = Scr is Screen.Title or Screen.Help && helpBack == Screen.Title; var at = M.CutT >= 0 ? M.CutP.Pos : goal ? M.Scorer.Pos : new Vector2(ball.X, ball.Y); float blur = M.CutT >= 0 ? 1 : goal || rep ? .8f : title ? .45f : 0;
+        World3D.Draw(M, ps, ball, cheer, M.Phase == Phase.Goal ? MathF.Exp(-M.PhaseT * 3) * 2 : 0, MathF.Sign(ball.X), mark, recv, blur, MathF.Max(3, Stadium.Depth(at.Y, 1)), M.Flash * .5f);
         Trails(spec, rep); if (mark != null) Marker(mark);
-        foreach (var f in M.Fxs) { var p = Stadium.P(f.P); float s = Stadium.Scale(f.P.Y, f.P.Z), k = f.Life / f.Max; if (f.Kind == 2) { DrawRing(p, (1 - k) * f.Size * s, (1 - k) * f.Size * s + k * 26, 0, 360, 48, A(f.C, k)); continue; } if (f.Kind == 1) { float a = f.Life * 7 + f.Size * 90; var u = new Vector2(MathF.Cos(a), MathF.Sin(a) * .7f) * f.Size * s; var w = new Vector2(-u.Y, u.X) * .6f; Quad(p + u, p + w, p - u, p - w, A(f.C, MathF.Min(1, k * 3))); } else { float r = f.Size * s * (.3f + .7f * k) * 1.5f; var c = A(f.C, MathF.Min(1, k * 1.6f)); DrawCircleGradient((int)p.X, (int)p.Y, r, Mix(c, A(White, c.A / 255f), .35f), A(f.C, 0)); } }
-        if (Scr == Screen.Title) for (int i = 0; i < 16; i++) { float a = Time * (.25f + Hash(i) * .2f) + i, x = (Hash(i * 3) * 1500 + Time * (40 + 50 * Hash(i + 5)) - Stadium.Cam.X * 14) % 1400; if (x < 0) x += 1400; float y = (Hash(i * 7) * 900 + Time * (30 + 30 * Hash(i))) % (H + 60) - 30; var u = new Vector2(MathF.Cos(a * 3), MathF.Sin(a * 2)) * (5 + 4 * Hash(i)); var w = new Vector2(-u.Y, u.X) * .5f; Quad(new Vector2(x - 60, y) + u, new Vector2(x - 60, y) + w, new Vector2(x - 60, y) - u, new Vector2(x - 60, y) - w, A(C(255, 200, 220), .75f)); }
-        if (Stadium.Sky == Sky.Sunset) GradV(0, 0, W, H, C(255, 150, 60, 34), C(140, 50, 140, 26)); if (Stadium.Sky == Sky.Night) { GradV(0, 0, W, H * .3f, C(16, 14, 70, 90), C(16, 14, 70, 0)); GradV(0, H * .6f, W, H * .4f, C(10, 10, 60, 0), C(10, 10, 60, 70)); }
-        if (spec >= 0 && M.CutT < 0) SpeedLines(Stadium.P(ball), 330, A(White, .5f), 80); if (M.Flash > 0) Rect(0, 0, W, H, A(White, M.Flash));
     }
     void Trails(int spec, bool rep)
     {

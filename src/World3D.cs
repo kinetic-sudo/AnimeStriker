@@ -153,15 +153,26 @@ static unsafe class World3D
     // ---------------------------------------------------------------- light
     class Env { public uint Tex; public Vector4[] Sh = new Vector4[9]; public float K, SunU; }
     static readonly Env[] envs = new Env[3]; static readonly Vector3[] l2D = new Vector3[3]; static Vector3 l2C; static float exposure, night;
+    /// <summary>Reads a Radiance .hdr picture: a text header, then rows of red, green, blue and a shared exponent, each packed as runs.</summary>
+    static (float[], int, int) Hdr(string file)
+    {
+        var d = File.ReadAllBytes(file); int at = 0; string Line() { int s = at; while (d[at] != 10) at++; return Encoding.ASCII.GetString(d, s, at++ - s); } while (Line() != "") { } var size = Line().Split(' '); int h = int.Parse(size[1]), w = int.Parse(size[3]); if (size[0] != "-Y" || size[2] != "+X" || w is < 8 or > 32767) throw new Exception("unexpected layout in " + file); var o = new float[w * h * 3]; var row = new byte[w * 4];
+        for (int y = 0; y < h; y++)
+        {
+            if (d[at] != 2 || d[at + 1] != 2 || (d[at + 2] << 8 | d[at + 3]) != w) throw new Exception("unexpected packing in " + file); at += 4; for (int c = 0; c < 4; c++) for (int x = 0; x < w;) { int n = d[at++]; if (n > 128) { byte v = d[at++]; for (n -= 128; n > 0; n--) row[x++ + c * w] = v; } else for (; n > 0; n--) row[x++ + c * w] = d[at++]; }
+            for (int x = 0; x < w; x++) { int e = row[x + 3 * w]; float f = e == 0 ? 0 : MathF.ScaleB(1, e - 136); for (int c = 0; c < 3; c++) o[(y * w + x) * 3 + c] = row[x + c * w] * f; }
+        }
+        return (o, w, h);
+    }
     /// <summary>Loads a photographed sky and works out how much light it sends from every direction.</summary>
     static Env Sky3(int k)
     {
         if (envs[k] != null) return envs[k]; var e = new Env(); const int w = 64, h = 32; var c = new Vector3[w * h];
         if (k < 2)
         {
-            var im = LoadImage(Path.Combine(assets, "sky", k == 0 ? "day.hdr" : "sunset.hdr")); if (im.Width == 0 || im.Format != PixelFormat.UncompressedR32G32B32) throw new Exception("could not read the sky picture"); var p = (float*)im.Data; int W = im.Width, H = im.Height, best = 0; float top = 0; var cnt = new int[w * h];
+            var (p, W, H) = Hdr(Path.Combine(assets, "sky", k == 0 ? "day.hdr" : "sunset.hdr")); int best = 0; float top = 0; var cnt = new int[w * h];
             for (int i = 0; i < W * H; i++) { float l = p[i * 3] + p[i * 3 + 1] + p[i * 3 + 2]; if (l > top) { top = l; best = i; } for (int q = 0; q < 3; q++) p[i * 3 + q] = MathF.Min(p[i * 3 + q], 24); int b = i / W * h / H * w + i % W * w / W; c[b] += new Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); cnt[b]++; } for (int i = 0; i < c.Length; i++) c[i] /= cnt[i]; e.SunU = (best % W + .5f) / W;
-            e.Tex = GL.Gen(GL.GenTextures); GL.BindTexture(GL.TEX2D, e.Tex); GL.TexImage2D(GL.TEX2D, 0, 0x881B, W, H, 0, 0x1907, GL.FLOAT, p); GL.GenerateMipmap(GL.TEX2D); GL.TexParameteri(GL.TEX2D, 0x2801, (int)GL.LINMIP); GL.TexParameteri(GL.TEX2D, 0x2800, (int)GL.LINEAR); GL.TexParameteri(GL.TEX2D, 0x2802, (int)GL.REPEAT); GL.TexParameteri(GL.TEX2D, 0x2803, (int)GL.CLAMP); UnloadImage(im);
+            e.Tex = GL.Gen(GL.GenTextures); GL.BindTexture(GL.TEX2D, e.Tex); fixed (float* q = p) GL.TexImage2D(GL.TEX2D, 0, 0x881B, W, H, 0, 0x1907, GL.FLOAT, q); GL.GenerateMipmap(GL.TEX2D); GL.TexParameteri(GL.TEX2D, 0x2801, (int)GL.LINMIP); GL.TexParameteri(GL.TEX2D, 0x2800, (int)GL.LINEAR); GL.TexParameteri(GL.TEX2D, 0x2802, (int)GL.REPEAT); GL.TexParameteri(GL.TEX2D, 0x2803, (int)GL.CLAMP);
         }
         else
         {

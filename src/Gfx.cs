@@ -45,7 +45,7 @@ static class Gfx
         var cps = new List<int>();
         for (int i = 32; i < 127; i++) cps.Add(i);
         foreach (char ch in "疾風紅蓮雷槍氷華月影海嵐一閃必殺技ゴールー試合開始終了前半後延長勝利敗北引分準決勝優•–’←→↑↓") if (!cps.Contains(ch)) cps.Add(ch);
-        Font = LoadFontEx(Path.Combine(AppContext.BaseDirectory, "assets", "DelaGothicOne-Regular.ttf"), 96, cps.ToArray(), cps.Count);
+        Font = LoadFontEx(Path.Combine(AppContext.BaseDirectory, "assets", "BarlowCondensed-SemiBold.ttf"), 96, cps.ToArray(), cps.Count);
         GenTextureMipmaps(ref Font.Texture);
         SetTextureFilter(Font.Texture, TextureFilter.Trilinear);
     }
