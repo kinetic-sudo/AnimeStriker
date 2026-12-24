@@ -112,7 +112,7 @@ static unsafe class World3D
     /// <summary>Shirt names, sponsors and digits, drawn once with the game font. The layout matches actor.fs.</summary>
     static void MakeText()
     {
-        const int S = 2048; var rt = LoadRenderTexture(S, S); BeginTextureMode(rt); ClearBackground(Color.Black); void Fit(string t, float x, float y, float w, float h) { float sz = h * 1.12f; var m = MeasureTextEx(Gfx.Font, t, sz, 0); if (m.X > w) { sz *= w / m.X; m = MeasureTextEx(Gfx.Font, t, sz, 0); } DrawTextEx(Gfx.Font, t, new(x + (w - m.X) / 2, y + (h - m.Y) / 2), sz, 0, White); }
+        const int S = 2048; var rt = LoadRenderTexture(S, S); BeginTextureMode(rt); ClearBackground(Color.Black); void Fit(string t, float x, float y, float w, float h) { float sz = h * 1.12f; var m = MeasureTextEx(Gfx.Bold, t, sz, 0); if (m.X > w) { sz *= w / m.X; m = MeasureTextEx(Gfx.Bold, t, sz, 0); } DrawTextEx(Gfx.Bold, t, new(x + (w - m.X) / 2, y + (h - m.Y) / 2), sz, 0, White); }
         int k = 0; foreach (var t in Data.Teams) foreach (var d in t.Squad) { Fit(d.Name, k / 33 * S / 2, k % 33 * S / 60f, S / 2, S / 60f); k++; } for (int i = 0; i < 6; i++) Fit(sponsors[i], 0, (.55f + i * .0416f) * S, S / 2, .0416f * S); for (int i = 0; i < 10; i++) Fit(i.ToString(), i * S / 10f, .8f * S, S / 10f, .2f * S);
         EndTextureMode(); var im = LoadImageFromTexture(rt.Texture); UnloadRenderTexture(rt); ImageFlipVertical(ref im); ImageFormat(ref im, PixelFormat.UncompressedGrayscale); var tx = LoadTextureFromImage(im); UnloadImage(im); GenTextureMipmaps(ref tx); SetTextureFilter(tx, TextureFilter.Anisotropic8X); textTex = tx.Id;
         // advertising boards
