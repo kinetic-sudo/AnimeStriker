@@ -23,7 +23,7 @@ static unsafe class World3D
 {
     struct Mesh { public uint Vao; public int Count; }
     static readonly Dictionary<string, Mesh> meshes = new(); static readonly Dictionary<string, uint> tex = new(); static readonly Dictionary<(uint, string), int> locs = new();
-    static uint actor, actorD, scene, crowd, pitch, blade, sky, ao, blur, lens, shFbo, shTex, textTex, seatBuf, seatVao, empty; static string assets;
+    static uint actor, actorD, scene, crowd, pitch, blade, sky, ao, blur, lens, fieldTex, shFbo, shTex, textTex, seatBuf, seatVao, empty; static string assets;
     const int ShSize = 4096; static readonly Vector4[] vp = new Vector4[4], lp = new Vector4[4], bones = new Vector4[63], pal = new Vector4[39];
     struct Seat { public Vector3 P; public float Yaw, Seed; public int Row; public bool Up; }
     static Seat[] seats; static Vector3 cam, sunD, sunC, hazeC; static float px, shSoft = 1.2f / ShSize;
@@ -39,7 +39,7 @@ static unsafe class World3D
         actor = Sh("actor.vs", "actor.fs"); actorD = Sh("actor.vs", "depth.fs", false); scene = Sh("scene.vs", "scene.fs"); crowd = Sh("crowd.vs", "crowd.fs"); pitch = Sh("ground.vs", "pitch.fs"); blade = Sh("blade.vs", "blade.fs"); sky = Sh("sky.vs", "sky.fs"); ao = Sh("full.vs", "ao.fs", false); blur = Sh("full.vs", "blur.fs", false); lens = Sh("full.vs", "lens.fs", false);
         shTex = GL.Gen(GL.GenTextures); GL.BindTexture(GL.TEX2D, shTex); GL.TexImage2D(GL.TEX2D, 0, (int)GL.DEPTH32F, ShSize, ShSize, 0, GL.DEPTHC, GL.FLOAT, null); foreach (var (k, v) in new[] { (0x2801u, GL.LINEAR), (0x2800u, GL.LINEAR), (0x2802u, GL.CLAMP), (0x2803u, GL.CLAMP), (0x884Cu, 0x884Eu), (0x884Du, GL.LEQUAL) }) GL.TexParameteri(GL.TEX2D, k, (int)v);
         shFbo = GL.Gen(GL.GenFramebuffers); GL.BindFramebuffer(GL.FBO, shFbo); GL.FramebufferTexture2D(GL.FBO, GL.DEPTHA, GL.TEX2D, shTex, 0); GL.DrawBuffer(0); GL.ReadBuffer(0); GL.BindFramebuffer(GL.FBO, 0); empty = GL.Gen(GL.GenVertexArrays);
-        LoadActors(Path.Combine(assets, "actors.bin")); Rig.Load(Path.Combine(assets, "motion.bin")); LoadGlb(Path.Combine(assets, "models.glb")); MakeGround(); MakeNet(); MakeSeats(); MakeBall(); MakeText(); GL.BindVertexArray(0);
+        LoadActors(Path.Combine(assets, "actors.bin")); Rig.Load(Path.Combine(assets, "motion.bin")); LoadGlb(Path.Combine(assets, "models.glb")); MakeGround(); MakeNet(); MakeSeats(); MakeBall(); MakeText(); GL.BindVertexArray(0); MakeField(Sh("full.vs", "field.fs", false));
         foreach (var f in Directory.GetFiles(Path.Combine(assets, "tex"))) Tex(Path.GetFileName(f)); // all pictures now, so nothing loads in the middle of a match
     }
 
@@ -103,6 +103,7 @@ static unsafe class World3D
         Sheet((u, v) => new(2.1f - 1.1f * v, -G + 2 * G * u, h * v), 2 * G, 2.68f, 28, 10); Sheet((u, v) => new(1f * v, -G + 2 * G * u, h + .02f), 2 * G, 1, 28, 4);
         foreach (int s in new[] { -1, 1 }) Sheet((u, v) => new((2.1f - 1.1f * v) * u, s * G, h * v), 1.7f, h, 6, 8); meshes["NET"] = Build(p, n, uv, uv2, ix);
     }
+    static void MakeField(uint prog) { var t = new Target(1536, 1024, false, false, GL.RGBA8); State(false); GL.Disable(GL.DEPTH_TEST); GL.Disable(GL.CULL); t.Bind(); Use(prog); Full(); fieldTex = t.Tex; GL.BindTexture(GL.TEX2D, fieldTex); GL.GenerateMipmap(GL.TEX2D); GL.TexParameteri(GL.TEX2D, 0x2801, (int)GL.LINMIP); Restore(); }
     static void MakeBall()
     {
         var (p, n, uv, uv2, ix) = (new List<float>(), new List<float>(), new List<float>(), new List<float>(), new List<int>()); const int U = 48, V = 24; for (int j = 0; j <= V; j++) for (int i = 0; i <= U; i++) { float a = i * MathF.Tau / U, b = j * MathF.PI / V; var q = new Vector3(MathF.Sin(b) * MathF.Cos(a), MathF.Sin(b) * MathF.Sin(a), MathF.Cos(b)); p.AddRange(new[] { q.X, q.Y, q.Z }); n.AddRange(new[] { q.X, q.Y, q.Z }); uv.Add(0); uv.Add(0); uv2.Add(0); uv2.Add(14); }
@@ -118,7 +119,7 @@ static unsafe class World3D
         // advertising boards
         string[] ads = { "KAZE COLA", "RAMEN BOLT", "MOON BOOTS", "NEKO MART", "HYPER TEA", "STAR RAIL TOYS" }; Color[] cs = { C(170, 14, 34), C(12, 34, 104), C(16, 18, 24), C(4, 92, 78), C(66, 22, 120), C(196, 84, 12) }; rt = LoadRenderTexture(1024, 768); BeginTextureMode(rt); for (int i = 0; i < 6; i++) { DrawRectangle(0, i * 128, 1024, 128, cs[i]); Fit(ads[i], 60, i * 128 + 14, 904, 100); } EndTextureMode(); im = LoadImageFromTexture(rt.Texture); UnloadRenderTexture(rt); ImageFlipVertical(ref im); tx = LoadTextureFromImage(im); UnloadImage(im); GenTextureMipmaps(ref tx); SetTextureFilter(tx, TextureFilter.Anisotropic8X); tex["boards"] = tx.Id;
     }
-    static uint Tex(string file) { if (tex.TryGetValue(file, out var id)) return id; var t = LoadTexture(Path.Combine(assets, "tex", file)); if (t.Id == 0) throw new Exception("missing picture assets/tex/" + file); GenTextureMipmaps(ref t); SetTextureFilter(t, TextureFilter.Anisotropic8X); return tex[file] = t.Id; }
+    static uint Tex(string file) { if (tex.TryGetValue(file, out var id)) return id; var t = LoadTexture(Path.Combine(assets, "tex", file)); if (t.Id == 0) throw new Exception("missing picture assets/tex/" + file); GenTextureMipmaps(ref t); SetTextureFilter(t, file.StartsWith("grass") ? TextureFilter.Anisotropic4X : TextureFilter.Anisotropic8X); return tex[file] = t.Id; }
     /// <summary>One seat per supporter, following the same U-shaped bowl that was modelled in Blender.</summary>
     static void MakeSeats()
     {
@@ -193,7 +194,7 @@ static unsafe class World3D
     static Env env; static Vector4 stand; static float envRot;
     static void Weather()
     {
-        env = Sky3((int)Stadium.Sky); night = Stadium.Sky == AnimeStriker.Sky.Night ? 1 : 0; (sunD, sunC, exposure, hazeC) = Stadium.Sky switch { AnimeStriker.Sky.Day => (new Vector3(-.52f, -.50f, .92f), new Vector3(1, .93f, .82f) * 13, .50f, new Vector3(.85f, .98f, 1.15f)), AnimeStriker.Sky.Sunset => (new Vector3(.95f, -.42f, .46f), new Vector3(1, .66f, .38f) * 11, .62f, new Vector3(1.15f, .85f, .62f)), _ => (new Vector3(-.75f, -.60f, .85f), new Vector3(1, 1.01f, 1.05f) * 5.2f, .82f, new Vector3(.10f, .115f, .15f)) };
+        env = Sky3((int)Stadium.Sky); night = Stadium.Sky == AnimeStriker.Sky.Night ? 1 : 0; (sunD, sunC, exposure, hazeC) = Stadium.Sky switch { AnimeStriker.Sky.Day => (new Vector3(-.52f, -.50f, .92f), new Vector3(1, .94f, .85f) * 13.5f, .54f, new Vector3(.85f, .98f, 1.15f)), AnimeStriker.Sky.Sunset => (new Vector3(.95f, -.42f, .46f), new Vector3(1, .76f, .52f) * 14, .72f, new Vector3(1.15f, .85f, .62f)), _ => (new Vector3(-.75f, -.60f, .85f), new Vector3(1, 1.01f, 1.05f) * 5.2f, .82f, new Vector3(.10f, .115f, .15f)) };
         sunD = Vector3.Normalize(sunD); l2D[0] = Vector3.Normalize(new(.75f, -.60f, .85f)); l2D[1] = Vector3.Normalize(new(-.7f, .7f, .8f)); l2D[2] = Vector3.Normalize(new(.7f, .7f, .8f)); l2C = new Vector3(1, 1.01f, 1.05f) * 2.6f; envRot = env.SunU - MathF.Atan2(sunD.Y, sunD.X) / MathF.Tau; stand = new(Stadium.Sky == AnimeStriker.Sky.Day ? 1 : 0, 25, Stadium.Sky == AnimeStriker.Sky.Night ? .0012f : .0016f, shSoft);
     }
     /// <summary>Everything a program needs to know about the camera and the light.</summary>
@@ -238,7 +239,7 @@ static unsafe class World3D
     static void Resize()
     {
         int w = Math.Max(320, (int)(GetRenderWidth() * Sharp)), h = Math.Max(200, (int)(GetRenderHeight() * Sharp)); if (view != null && view.W == w && view.H == h) return; view?.Free(); half?.Free(); half2?.Free(); foreach (var g in glow) g?.Free();
-        view = new(w, h, true, true); half = new(w / 2, h / 2, false, false); half2 = new(w / 2, h / 2, false, false); for (int i = 0; i < 5; i++) glow[i] = new(Math.Max(8, w >> i + 2), Math.Max(8, h >> i + 2), false, false);
+        view = new(w, h, true, true, GL.R11G11B10); half = new(w / 2, h / 2, false, false); half2 = new(w / 2, h / 2, false, false); for (int i = 0; i < 5; i++) glow[i] = new(Math.Max(8, w >> i + 2), Math.Max(8, h >> i + 2), false, false, GL.R11G11B10);
     }
     /// <param name="blurK">how strongly things away from the focus blur: 0 for the match camera, about 1 for close-ups</param>
     public static void Draw(Match m, ReadOnlySpan<Pose> ps, Vector3 ball, float cheer, float bulge, int bulgeSide, Player mark, Player recv, float blurK, float focusD, float flash)
@@ -255,7 +256,7 @@ static unsafe class World3D
         Common(scene); U("uDepthOnly", 0); var a = m.Teams[0]; var b = m.Teams[1]; for (int i = 0; i < pal.Length; i++) pal[i] = Vector4.One; Pal(Slot.concrete, C(132, 134, 138)); Pal(Slot.step, C(94, 97, 104)); Pal(Slot.wall, C(52, 57, 70)); Pal(Slot.roof, C(206, 210, 216)); Pal(Slot.under, C(120, 126, 138)); Pal(Slot.truss, C(170, 176, 186)); Pal(Slot.glass, C(60, 90, 116)); Pal(Slot.rail, C(150, 154, 160)); Pal(Slot.post, C(236, 238, 240)); Pal(Slot.flag, C(214, 34, 42)); Pal(Slot.pole, C(236, 214, 70)); Pal(Slot.seat, C(24, 34, 74)); Pal(Slot.stripe, a.Kit); Pal(Slot.led, C(10, 10, 16)); U("uPal", pal); U("uKitA", V4(a.Kit)); U("uKitB", V4(b.Kit)); U("uBulge", Vector4.Zero); T("uTex", 0, tex["boards"]);
         GL.Disable(GL.CULL); foreach (int s in new[] { -1, 1 }) { Static("GOAL", new(s * Match.HX, 0, 0), s < 0 ? MathF.PI : 0); foreach (int t in new[] { -1, 1 }) Static("FLAG", new(s * Match.HX, t * Match.HY, 0)); } Static("BOARDS"); Static("DUGOUT");
         if (Stadium.Cam.Z < 9) { Common(blade); float hs = Math.Clamp(focusD * .55f, 3, 11); U("uPatch", new Vector4(focus.X, Math.Clamp(cam.Y + focusD * .98f, -31, 31), hs, 260)); GL.BindVertexArray(empty); GL.DrawArraysInstanced(GL.STRIP, 0, 5, 260 * 260); }
-        Common(pitch); T("uTex", 0, Tex("grass_col.jpg")); T("uCloth", 1, Tex("grass_nor.jpg")); Vector4 Mk(Player p, float r) => p == null ? default : new(p.Pos, r, 1); U("uMarkA", Mk(mark, .62f)); U("uMarkB", Mk(recv, .5f)); Go(meshes["GROUND"]);
+        Common(pitch); T("uTex", 0, Tex("grass_col.jpg")); T("uCloth", 1, Tex("grass_nor.jpg")); T("uField", 2, fieldTex); Vector4 Mk(Player p, float r) => p == null ? default : new(p.Pos, r, 1); U("uMarkA", Mk(mark, .62f)); U("uMarkB", Mk(recv, .5f)); Go(meshes["GROUND"]);
         GL.Enable(GL.A2C); GL.Enable(0x809F); Crowd(cheer); GL.Disable(GL.A2C); GL.Disable(0x809F); Use(scene); Static("STADIUM"); Common(sky); T("uTex", 0, env.Tex); GL.DepthMask(0); Full();
         Use(scene); GL.Enable(GL.BLEND); GL.BlendFuncSeparate(0x302, 0x303, 0, 1); foreach (int s in new[] { -1, 1 }) { U("uBulge", new Vector4(ball, s == bulgeSide ? bulge : 0)); Static("NET", new(s * Match.HX, 0, 0), s < 0 ? MathF.PI : 0); } GL.Disable(GL.BLEND); view.Resolve();
         // 3. contact shadows, glow round bright things, focus, film
@@ -309,7 +310,7 @@ static unsafe class World3D
         }
         band.Free(); GL.BindTexture(GL.TEX2D, crowdPic.Tex); GL.GenerateMipmap(GL.TEX2D); GL.TexParameteri(GL.TEX2D, 0x2801, (int)GL.LINMIP); GL.TexParameteri(GL.TEX2D, 0x813D, 4); (cam, px, sunC, sunD) = (kc, kp, kl, kd); k0.CopyTo(vp, 0); k1.CopyTo(lp, 0);
         // who sits where: home fans on the left, visitors on the right, a mixture in the middle
-        var f = new float[seats.Length * 8]; for (int i = 0; i < seats.Length; i++) { ref var s = ref seats[i]; float h = s.Seed * 13.7f % 1, side = s.P.X + (s.Seed * 5.1f % 1 - .5f) * 40; int who = h < .72f ? (side < 0 ? 0 : 11) + (int)(s.Seed * 97) % 11 : 22 + (int)(s.Seed * 57) % 10; float roof = s.Row >= 18 ? .50f : Gfx.Lerp(.95f, .62f, s.Row / 18f); new[] { s.P.X, s.P.Y, s.P.Z, s.Yaw, s.Seed, who, roof * (night > 0 ? .8f : Stadium.Sky == AnimeStriker.Sky.Day ? .75f : .8f), s.Row }.CopyTo(f, i * 8); }
+        var f = new float[seats.Length * 8]; for (int i = 0; i < seats.Length; i++) { ref var s = ref seats[i]; float h = s.Seed * 13.7f % 1, side = s.P.X + (s.Seed * 5.1f % 1 - .5f) * 40; int who = h < .72f ? (side < 0 ? 0 : 11) + (int)(s.Seed * 97) % 11 : 22 + (int)(s.Seed * 57) % 10; float roof = s.Row >= 18 ? .50f : Gfx.Lerp(.95f, .62f, s.Row / 18f); new[] { s.P.X, s.P.Y, s.P.Z, s.Yaw, s.Seed, who, roof * (night > 0 ? .8f : 1.05f), s.Row }.CopyTo(f, i * 8); }
         if (seatVao == 0) { seatVao = GL.Gen(GL.GenVertexArrays); seatBuf = GL.Gen(GL.GenBuffers); } GL.BindVertexArray(seatVao); GL.BindBuffer(GL.ARRAY, seatBuf); fixed (float* q = f) GL.BufferData(GL.ARRAY, f.Length * 4, q, GL.STATIC); for (uint i = 0; i < 2; i++) { GL.EnableVertexAttribArray(i); GL.VertexAttribPointer(i, 4, GL.FLOAT, 0, 32, (void*)(i * 16)); GL.VertexAttribDivisor(i, 1); } GL.BindVertexArray(0);
     }
     static void Crowd(float cheer) { Common(crowd); U("uCheer", cheer); T("uTex", 0, crowdPic.Tex); GL.BindVertexArray(seatVao); GL.DrawArraysInstanced(GL.STRIP, 0, 4, seats.Length); }

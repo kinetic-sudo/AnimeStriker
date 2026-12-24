@@ -6,7 +6,7 @@ namespace AnimeStriker;
 /// <summary>The few OpenGL calls that raylib does not wrap: floating-point multisampled targets, blits and packed vertex formats.</summary>
 static unsafe class GL
 {
-    public const uint TEX2D = 0xDE1, FBO = 0x8D40, READ = 0x8CA8, DRAW = 0x8CA9, RBO = 0x8D41, COLOR0 = 0x8CE0, DEPTHA = 0x8D00, RGBA16F = 0x881A, RGBA8 = 0x8058, DEPTH32F = 0x8CAC, DEPTHC = 0x1902, RGBA = 0x1908, FLOAT = 0x1406, HALF = 0x140B, UBYTE = 0x1401, BYTE = 0x1400, SHORT = 0x1402, UINT = 0x1405,
+    public const uint TEX2D = 0xDE1, FBO = 0x8D40, READ = 0x8CA8, DRAW = 0x8CA9, RBO = 0x8D41, COLOR0 = 0x8CE0, DEPTHA = 0x8D00, RGBA16F = 0x881A, RGBA8 = 0x8058, R11G11B10 = 0x8C3A, DEPTH32F = 0x8CAC, DEPTHC = 0x1902, RGBA = 0x1908, FLOAT = 0x1406, HALF = 0x140B, UBYTE = 0x1401, BYTE = 0x1400, SHORT = 0x1402, UINT = 0x1405,
         TRIS = 4, STRIP = 5, ARRAY = 0x8892, ELEMENT = 0x8893, STATIC = 0x88E4, STREAM = 0x88E0, CBIT = 0x4000, DBIT = 0x100, DEPTH_TEST = 0xB71, CULL = 0xB44, BLEND = 0xBE2, A2C = 0x809E, MSAA = 0x809D, FRONT = 0x404, BACK = 0x405, LINEAR = 0x2601, NEAREST = 0x2600, LINMIP = 0x2703, REPEAT = 0x2901, CLAMP = 0x812F, LEQUAL = 0x203, LESS = 0x201;
     static IntPtr lib; static delegate* unmanaged<byte*, IntPtr> getProc;
     static IntPtr P(string n)

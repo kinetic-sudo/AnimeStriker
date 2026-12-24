@@ -97,7 +97,7 @@ class Game
         // close-ups are focused on the person or ball the camera follows; the match camera keeps everything sharp
         bool goal = M.Phase == Phase.Goal && M.PhaseT > .9f, title = Scr is Screen.Title or Screen.Help && helpBack == Screen.Title; var at = M.CutT >= 0 ? M.CutP.Pos : goal ? M.Scorer.Pos : new Vector2(ball.X, ball.Y); float blur = M.CutT >= 0 ? 1 : goal || rep ? .8f : title ? .45f : 0;
         World3D.Draw(M, ps, ball, cheer, M.Phase == Phase.Goal ? MathF.Exp(-M.PhaseT * 3) * 2 : 0, MathF.Sign(ball.X), mark, recv, blur, MathF.Max(3, Stadium.Depth(at.Y, 1)), M.Flash * .5f);
-        Trails(spec, rep); if (mark != null) Marker(mark);
+        Trails(spec, rep); if (mark != null && M.CutT < 0) Marker(mark);
     }
     /// <summary>The faint streak a fast ball leaves in the camera's exposure.</summary>
     void Trails(int spec, bool rep)

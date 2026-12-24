@@ -5,7 +5,8 @@ vec2 envUv(vec3 d) { return vec2(atan(d.y, d.x) / (2.0 * PI) + uEnvRot, acos(cla
 vec3 skySpec(vec3 d, float rough) { vec3 c = textureLod(uEnv, envUv(d), rough * uEnvMip).rgb * uEnvK; return mix(vec3(.05, .09, .03) * (uSunC * .25 + skyDiffuse(vec3(0, 0, 1))), c, smoothstep(-.12, .10, d.z)); }
 float sunlight(vec3 p, vec3 n) {
     vec3 q = rows(uLP, p + n * .025).xyz * .5 + .5; if (q.x < .01 || q.x > .99 || q.y < .01 || q.y > .99 || q.z > .999) return 1.0;
-    float s = 0.0, a = hash(gl_FragCoord.xy) * 6.283, t = uStand.w; for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + .5) / 8.0) * t, f = a + float(i) * 2.39996; s += texture(uShadow, vec3(q.xy + vec2(cos(f), sin(f)) * r, q.z - .0007)); } return s / 8.0;
+    float s = 0.0, a = hash(gl_FragCoord.xy) * 6.283, t = uStand.w; for (int i = 0; i < 8; i++) { if (i == 4 && (s < .001 || s > 3.999)) return s * .25; // the widest four agree: no shadow edge here
+        float r = sqrt((float((i * 5 + 7) % 8) + .5) / 8.0) * t, f = a + float(i) * 2.39996; s += texture(uShadow, vec3(q.xy + vec2(cos(f), sin(f)) * r, q.z - .0007)); } return s / 8.0;
 }
 float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
 float vis(float nl, float nv, float a) { float k = a * .5; return .25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); }
