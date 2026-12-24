@@ -9,11 +9,11 @@ void main() {
     float grime = fbm(vec2(vP.x + vP.y, vP.z) * .9) * .6 + fbm(vec2(vP.x - vP.y, vP.z * .25) * 3.0) * .4; if (vS <= 25 && vS >= 19) s.base *= .72 + .5 * grime;
     float roof = 1.0; if (vS == 19 || vS == 20 || vS == 21 || vS == 32) { float up = smoothstep(6.0, 21.0, vP.z); roof = mix(.85, .32, up); s.ao = roof; } // deep under the roof it is dim
     if (vS == 23 || vS == 24) { s.ao = .45; roof = .2; s.rough = .5; }
-    if (vS == 19) { s.rough = .9; float j = smoothstep(.02, .0, abs(fract(vP.z / 1.2) - .5) * 1.2 - .58); s.base *= 1.0 - .25 * j * step(px, .05); }
+    if (vS == 19) { s.rough = .9; float j = fall(.02, .0, abs(fract(vP.z / 1.2) - .5) * 1.2 - .58); s.base *= 1.0 - .25 * j * step(px, .05); }
     if (vS == 20) s.base *= .75 + .25 * smoothstep(.0, .2, fract(vP.z * 2.1));
-    if (vS == 21) { float p = smoothstep(.01 + px, .0, abs(fract((vP.x + vP.y) / 2.4) - .5) * 2.4 - 1.18); s.base *= mix(1.0, .6, 0.0) * (1.0 - .35 * p); s.rough = .45; }
+    if (vS == 21) { float p = fall(.01 + px, .0, abs(fract((vP.x + vP.y) / 2.4) - .5) * 2.4 - 1.18); s.base *= mix(1.0, .6, 0.0) * (1.0 - .35 * p); s.rough = .45; }
     if (vS == 22 || vS == 28 || vS == 29 || vS == 31) { s.rough = .35; s.f0 = vec3(.06); } if (vS == 25) { s.base *= .25; s.rough = .08; s.f0 = vec3(.08); }
     if (vS == 28 || vS == 24) { s.f0 = vec3(.35); s.base *= .5; }
-    shade = vS == 29 || vS == 30 || vS == 31 || vS == 25 || vS == 32 ? sunlight(vP, n) : 1.0; if (vP.y > 38.0 && uSunD.y < 0.0 && vS != 23) shade *= smoothstep(15.0, 11.0, vP.z - (vP.y - 38.0) * .35);
+    shade = vS == 29 || vS == 30 || vS == 31 || vS == 25 || vS == 32 ? sunlight(vP, n) : 1.0; if (vP.y > 38.0 && uSunD.y < 0.0 && vS != 23) shade *= fall(15.0, 11.0, vP.z - (vP.y - 38.0) * .35);
     o = vec4(haze(light(s, vP, n, shade * roof), vP), 1);
 }

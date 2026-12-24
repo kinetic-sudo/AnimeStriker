@@ -150,6 +150,8 @@ static unsafe class World3D
     static void Go(Mesh m) { GL.BindVertexArray(m.Vao); GL.DrawElements(GL.TRIS, m.Count, GL.UINT, null); }
     static void Full() { GL.BindVertexArray(empty); GL.DrawArrays(GL.TRIS, 0, 3); }
     static float Lin(byte b) => MathF.Pow(b / 255f, 2.2f); static Vector3 Lin(Color c) => new(Lin(c.R), Lin(c.G), Lin(c.B)); static Vector4 Lin4(Color c, float a = 1) => new(Lin(c), a); static Vector4 V4(Color c) => new(c.R / 255f, c.G / 255f, c.B / 255f, 1);
+    /// <summary>A kit colour as dyed cloth: even the brightest fabric gives back only part of the light and never a pure hue.</summary>
+    static Vector4 Dye(Color c) { var v = Lin(c); float l = Vector3.Dot(v, new(.3f, .6f, .1f)); v = Vector3.Lerp(new(l), v, .86f) * .72f + new Vector3(.008f); return new(v, 1); }
     static void Pal(Slot s, Color c) => pal[(int)s] = V4(c);
 
     // ---------------------------------------------------------------- light
@@ -207,7 +209,7 @@ static unsafe class World3D
     static void Bones(in Pose s) => Rig.Bones(s, bones);
     static void Outfit(PlayerDef d, TeamDef t, bool gk, float fan = 0)
     {
-        var k = Look.Of(d); var kit = gk ? t.GkKit : t.Kit; var trim = gk ? Mix(kit, Ink, .8f) : t.Trim; U("uKit", Lin4(kit)); U("uTrim", Lin4(trim)); U("uShorts", Lin4(gk ? Mix(kit, Ink, .75f) : t.Shorts)); U("uSock", Lin4(gk ? kit : t.Sock)); int b = d.Number % 5; U("uBoot", b == 0 ? new Vector4(.75f, .06f, .03f, 1) : b == 1 ? new Vector4(.012f, .012f, .015f, 1) : b == 2 ? new Vector4(.72f, .72f, .72f, 0) : b == 3 ? new Vector4(.55f, .75f, .05f, 0) : new Vector4(.02f, .10f, .55f, 1));
+        var k = Look.Of(d); var kit = gk ? t.GkKit : t.Kit; var trim = gk ? Mix(kit, Ink, .8f) : t.Trim; U("uKit", Dye(kit)); U("uTrim", Dye(trim)); U("uShorts", Dye(gk ? Mix(kit, Ink, .75f) : t.Shorts)); U("uSock", Dye(gk ? kit : t.Sock)); int b = d.Number % 5; U("uBoot", b == 0 ? new Vector4(.75f, .06f, .03f, 1) : b == 1 ? new Vector4(.012f, .012f, .015f, 1) : b == 2 ? new Vector4(.72f, .72f, .72f, 0) : b == 3 ? new Vector4(.55f, .75f, .05f, 0) : new Vector4(.02f, .10f, .55f, 1));
         U("uHair", new Vector4(k.HairCol, k.Mesh == null ? .92f : .95f)); U("uIris", new Vector4(k.Eye, k.EyeMix)); U("uSkin", new Vector4(k.Tone, 1)); U("uBeard", k.Beard); int ti = Array.IndexOf(Data.Teams, t), id = Array.IndexOf(t.Squad, d); U("uNum", new Vector4(d.Number >= 10 ? d.Number / 10 : -1, d.Number % 10, ti * 11 + id, ti)); U("uDesign", gk ? 4 : ti); U("uLong", gk ? 1 : 0); U("uFan", fan);
     }
     /// <summary>Draws one person with the bones already set. Far away, lighter models are used.</summary>
@@ -310,7 +312,7 @@ static unsafe class World3D
         }
         band.Free(); GL.BindTexture(GL.TEX2D, crowdPic.Tex); GL.GenerateMipmap(GL.TEX2D); GL.TexParameteri(GL.TEX2D, 0x2801, (int)GL.LINMIP); GL.TexParameteri(GL.TEX2D, 0x813D, 4); (cam, px, sunC, sunD) = (kc, kp, kl, kd); k0.CopyTo(vp, 0); k1.CopyTo(lp, 0);
         // who sits where: home fans on the left, visitors on the right, a mixture in the middle
-        var f = new float[seats.Length * 8]; for (int i = 0; i < seats.Length; i++) { ref var s = ref seats[i]; float h = s.Seed * 13.7f % 1, side = s.P.X + (s.Seed * 5.1f % 1 - .5f) * 40; int who = h < .72f ? (side < 0 ? 0 : 11) + (int)(s.Seed * 97) % 11 : 22 + (int)(s.Seed * 57) % 10; float roof = s.Row >= 18 ? .50f : Gfx.Lerp(.95f, .62f, s.Row / 18f); new[] { s.P.X, s.P.Y, s.P.Z, s.Yaw, s.Seed, who, roof * (night > 0 ? .8f : 1.05f), s.Row }.CopyTo(f, i * 8); }
+        var f = new float[seats.Length * 8]; for (int i = 0; i < seats.Length; i++) { ref var s = ref seats[i]; float h = s.Seed * 13.7f % 1, side = s.P.X + (s.Seed * 5.1f % 1 - .5f) * 40; int who = h < .46f ? (side < 0 ? 0 : 11) + (int)(s.Seed * 97) % 11 : 22 + (int)(s.Seed * 57) % 10; float roof = s.Row >= 18 ? .50f : Gfx.Lerp(.95f, .62f, s.Row / 18f); new[] { s.P.X, s.P.Y, s.P.Z, s.Yaw, s.Seed, who, roof * (night > 0 ? .8f : 1.05f), s.Row }.CopyTo(f, i * 8); }
         if (seatVao == 0) { seatVao = GL.Gen(GL.GenVertexArrays); seatBuf = GL.Gen(GL.GenBuffers); } GL.BindVertexArray(seatVao); GL.BindBuffer(GL.ARRAY, seatBuf); fixed (float* q = f) GL.BufferData(GL.ARRAY, f.Length * 4, q, GL.STATIC); for (uint i = 0; i < 2; i++) { GL.EnableVertexAttribArray(i); GL.VertexAttribPointer(i, 4, GL.FLOAT, 0, 32, (void*)(i * 16)); GL.VertexAttribDivisor(i, 1); } GL.BindVertexArray(0);
     }
     static void Crowd(float cheer) { Common(crowd); U("uCheer", cheer); T("uTex", 0, crowdPic.Tex); GL.BindVertexArray(seatVao); GL.DrawArraysInstanced(GL.STRIP, 0, 4, seats.Length); }
@@ -328,7 +330,7 @@ class Look
         if (all.TryGetValue(d, out var k)) return k; k = new(); int h = 0; foreach (char c in d.Name) h = h * 31 + c; h &= 0xffff; bool dark = d.Skin.R < 200, deep = d.Skin.R < 150; string[] jp = { "jp1", "jp2", "jp3", "jp4" }; k.Head = faces.TryGetValue(d.Name, out var f) ? f : deep ? "af1" : dark ? "in1" : jp[h % 4]; bool woman = k.Head.StartsWith("fe");
         k.Mesh = d.Hair switch { Hair.Spiky => "short01", Hair.Swept => "short04", Hair.Long => woman ? "long01" : "ponytail01", Hair.Curly => h % 2 == 0 ? null : "short01", Hair.Tail => "ponytail01", _ => null };
         // keep the character's own hair colour, but as natural or dyed hair rather than paint
-        var c0 = new Vector3(d.HairCol.R, d.HairCol.G, d.HairCol.B) / 255; float l = Vector3.Dot(c0, new(.3f, .6f, .1f)), cold = Math.Clamp((c0.Z - c0.X) * 4, 0, 1); var g = Vector3.Lerp(new Vector3(l), c0, Gfx.Lerp(.75f, .22f, cold)) * (l > .7f ? .82f : Gfx.Lerp(.62f, .42f, cold)); k.HairCol = Vector3.Max(new Vector3(MathF.Pow(g.X, 2.2f), MathF.Pow(g.Y, 2.2f), MathF.Pow(g.Z, 2.2f)) * .8f, new Vector3(.006f, .005f, .005f));
-        var e = new Vector3(d.Eye.R, d.Eye.G, d.Eye.B) / 255; k.Eye = Vector3.Lerp(new(.10f, .045f, .02f), new Vector3(MathF.Pow(e.X, 2.2f), MathF.Pow(e.Y, 2.2f), MathF.Pow(e.Z, 2.2f)) * .6f, .55f); k.Tone = new Vector3(1, .985f, .97f) * (.92f + .12f * (h % 7) / 6f); k.Beard = woman || h % 5 < 2 ? 0 : .10f + .5f * (h % 11) / 10f * (dark ? 1 : .6f); return all[d] = k;
+        var c0 = new Vector3(d.HairCol.R, d.HairCol.G, d.HairCol.B) / 255; float l = Vector3.Dot(c0, new(.3f, .6f, .1f)), cold = Math.Clamp((c0.Z - c0.X) * 4, 0, 1); var g = Vector3.Lerp(new Vector3(l), c0, Gfx.Lerp(.82f, .62f, cold)) * (l > .7f ? .84f : Gfx.Lerp(.68f, .62f, cold)); k.HairCol = Vector3.Max(new Vector3(MathF.Pow(g.X, 2.2f), MathF.Pow(g.Y, 2.2f), MathF.Pow(g.Z, 2.2f)) * .8f, new Vector3(.006f, .005f, .005f));
+        var e = new Vector3(d.Eye.R, d.Eye.G, d.Eye.B) / 255; k.Eye = Vector3.Lerp(new(.10f, .045f, .02f), new Vector3(MathF.Pow(e.X, 2.2f), MathF.Pow(e.Y, 2.2f), MathF.Pow(e.Z, 2.2f)) * .75f, .8f); k.Tone = new Vector3(1, .985f, .97f) * (.92f + .12f * (h % 7) / 6f); k.Beard = woman || h % 5 < 2 ? 0 : .10f + .5f * (h % 11) / 10f * (dark ? 1 : .6f); return all[d] = k;
     }
 }

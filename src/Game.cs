@@ -10,7 +10,7 @@ enum Screen { Title, Teams, Versus, Play, Pause, Help, Bracket }
 class Game
 {
     public Screen Scr = Screen.Title; public Match M; public bool Quit; int sel, mine = 0, opp = 1, row; int diff = 1, len = 1, sky = 0; bool cup; int round; int[] draw = { 0, 1, 2, 3 }; string semi = ""; float t; Screen helpBack; bool lost;
-    Vector2 cam; float camZ = 18, tilt = .4f, foc = 1420; bool demo = true; string[] diffN = { "Easy", "Normal", "Hard" }, lenN = { "2 x 1:30", "2 x 2:30", "2 x 4:00" }, skyN = { "Afternoon", "Sunset", "Night" };
+    Vector2 cam; float camZ = 14.5f, tilt = .30f, foc = 1520; bool demo = true; string[] diffN = { "Easy", "Normal", "Hard" }, lenN = { "2 x 1:30", "2 x 2:30", "2 x 4:00" }, skyN = { "Afternoon", "Sunset", "Night" };
     static int Cnt => Data.Teams.Length;
     static readonly float[] diffV = { .15f, .5f, .95f }, lenV = { 90, 150, 240 };
     public Game() => Demo();
@@ -69,12 +69,12 @@ class Game
     }
     public void Camera(float dt, bool snap = false)
     {
-        var b = M.Ball; float tx = b.X, ty = b.Y, z = 18, ti = .4f, f = 1420; if (M.Owner != null) tx += Match.Dir(M.Owner.Side) * 4 + M.Owner.Vel.X * .35f; bool cine = false;
+        var b = M.Ball; float tx = b.X, ty = b.Y, z = 14.5f, ti = .30f, f = 1520; if (M.Owner != null) tx += Match.Dir(M.Owner.Side) * 4 + M.Owner.Vel.X * .35f; bool cine = false;
         if (Scr is Screen.Title or Screen.Help && helpBack == Screen.Title) { z = 7.5f; ti = .1f; f = 1250; tx = b.X * .8f; ty = -4; }
         else if (M.CutT >= 0) { tx = M.CutP.Pos.X; ty = M.CutP.Pos.Y; f = 2300; }
         else if (M.Phase == Phase.Goal && M.PhaseT > .9f) { tx = M.Scorer.Pos.X + 4.5f; ty = M.Scorer.Pos.Y; z = 6.5f; ti = .2f; f = 1900; cine = true; }
         else if (M.Phase == Phase.Replay && M.Rec.Count > 0) { var r = M.Rec[Math.Clamp(M.RepI, 0, M.Rec.Count - 1)].Ball; tx = r.X; ty = r.Y; z = 6.5f; ti = .2f; f = 1750; cine = true; }
-        else if (M.Spec >= 0) f = 1500; else if (M.Phase == Phase.FullTime || M.Phase == Phase.HalfTime) { z = 7; ti = .1f; f = 1250; ty = -3; tx = 0; }
+        else if (M.Spec >= 0) f = 1620; else if (M.Phase == Phase.FullTime || M.Phase == Phase.HalfTime) { z = 7; ti = .1f; f = 1250; ty = -3; tx = 0; }
         float k = snap ? 1 : 1 - MathF.Exp(-dt * (cine ? 4.5f : 3.4f)); if (snap) k = 1; cam += (new Vector2(tx, ty) - cam) * k; camZ += (z - camZ) * k; tilt += (ti - tilt) * k; foc += (f - foc) * k;
         float lim = Match.HX + 9 - W / 2 / (foc / 46); cam.X = Math.Clamp(cam.X, -MathF.Max(2, lim), MathF.Max(2, lim)); float back = camZ / MathF.Tan(tilt + (tilt < .3f ? .06f : .02f)); Stadium.Aim(new(cam.X, Math.Clamp(cam.Y, -Match.HY + 11, Match.HY - 11) - MathF.Min(back, 46), camZ), tilt, foc * (H / 760), M.Shake);
     }
@@ -102,7 +102,7 @@ class Game
     /// <summary>The faint streak a fast ball leaves in the camera's exposure.</summary>
     void Trails(int spec, bool rep)
     {
-        if (rep || M.Owner != null) return; int n = M.Trail.Count, from = Math.Max(1, n - (spec >= 0 ? 7 : 4)); for (int i = from; i < n; i++) { float k = (i - from + 1) / (float)(n - from); if (Vector3.Distance(M.Trail[i], M.Trail[i - 1]) < .24f) continue; float w = Stadium.Scale(M.Trail[i].Y, M.Trail[i].Z) * .10f; DrawLineEx(Stadium.P(M.Trail[i - 1]), Stadium.P(M.Trail[i]), w * 2 * k, A(White, (spec >= 0 ? .30f : .14f) * k)); }
+        if (rep || M.Owner != null) return; int n = M.Trail.Count, from = Math.Max(1, n - (spec >= 0 ? 7 : 4)); for (int i = from; i < n; i++) { float k = (i - from + 1) / (float)(n - from); if (Vector3.Distance(M.Trail[i], M.Trail[i - 1]) < .24f) continue; float w = Stadium.Scale(M.Trail[i].Y, M.Trail[i].Z) * .10f; DrawLineEx(Stadium.P(M.Trail[i - 1]), Stadium.P(M.Trail[i]), w * 2 * k, A(spec >= 0 ? Mix(M.Teams[M.LastSide].Glow, White, .35f) : White, (spec >= 0 ? .42f : .14f) * k)); }
     }
     void Marker(Player p)
     {
