@@ -46,7 +46,7 @@ static class Tools
     public static void Bench()
     {
         var g = new Game(); SetTargetFPS(0); var m = new Match(Data.Teams[0], Data.Teams[1], -1, .6f, 300, false) { Quiet = true }; g.Force(Screen.Play, m); var t = new List<double>(); var w = new System.Diagnostics.Stopwatch();
-        for (int i = 0; i < 900; i++) { w.Restart(); m.Update(1 / 60f, default); Gfx.Time += 1 / 60f; g.Camera(1 / 60f); BeginDrawing(); ClearBackground(Gfx.Ink); Gfx.BeginFrame(); g.Draw(); EndMode2D(); EndDrawing(); if (i > 60) t.Add(w.Elapsed.TotalMilliseconds); }
+        for (int i = 0; i < 420; i++) { w.Restart(); m.Update(1 / 60f, default); Gfx.Time += 1 / 60f; g.Camera(1 / 60f); BeginDrawing(); ClearBackground(Gfx.Ink); Gfx.BeginFrame(); g.Draw(); EndMode2D(); EndDrawing(); if (i > 60) t.Add(w.Elapsed.TotalMilliseconds); }
         t.Sort(); Console.WriteLine($"{GetRenderWidth()}x{GetRenderHeight()}: median {t[t.Count / 2]:0.0} ms, 95% {t[(int)(t.Count * .95)]:0.0} ms, worst {t[^1]:0.0} ms");
     }
 }

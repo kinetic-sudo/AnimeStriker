@@ -1,6 +1,6 @@
 # Anime Striker
 
-An 11-a-side anime football (soccer) game in C#, drawn with raylib through the Raylib-cs package.
+An 11-a-side anime football (soccer) game in C#, drawn in real-time 3D with raylib through the Raylib-cs package. The players, stadium, goals and crowd were modelled in Blender and are shaded to look like anime.
 
 ## Run it on your Mac
 
@@ -31,17 +31,28 @@ The first start needs internet, because it downloads Raylib-cs. After that the g
 |---|---|
 | `src/Data.cs` | Teams, players, stats, kits. Start here to make it yours. |
 | `src/Match.cs` | Ball physics, rules, computer players |
-| `src/Rig.cs` | Jointed players and their animations |
-| `src/Portrait.cs` | Large anime portraits |
-| `src/Stadium.cs` | Camera, pitch, crowd, sky |
+| `src/World3D.cs` | The 3D view: loads the models, places the crowd, casts shadows, draws everything |
+| `src/Rig.cs` | The skeleton and all player animations |
+| `src/Portrait.cs` | Close-ups in the menus and cut-ins |
+| `src/Stadium.cs` | The match camera |
 | `src/Game.cs` | Menus, scoreboard, cut-ins, replay |
-| `src/Audio.cs` | Sound effects and music, generated in code |
+| `src/Audio.cs` | Sound effects and music |
+| `assets/models.glb` | The Blender models |
+| `assets/shaders/` | Anime lighting, ink outlines, kits (`player.fs`), grass and lines (`pitch.fs`), sky |
 
-`dotnet run -c Release -- --sim` plays computer matches without a window and prints statistics, which helps when you change the balance.
+`dotnet run -c Release -- --sim` plays computer matches without a window and prints statistics, which helps when you change the balance. `-- --bench` measures the frame time.
 
 ## Your own character art
 
-Put a PNG named after the player in `assets/portraits`, for example `assets/portraits/SHION.png`, and the menus and cut-ins use it in place of the drawn portrait. Use a transparent background, a head-and-shoulders pose facing the viewer, the face centred left to right, and the eyes about a third of the way down. The players on the pitch are still drawn by `src/Rig.cs`.
+Put a PNG named after the player in `assets/portraits`, for example `assets/portraits/SHION.png`, and the menus and cut-ins use it in place of the 3D close-up. Use a transparent background, a head-and-shoulders pose facing the viewer, the face centred left to right, and the eyes about a third of the way down. It does not change the players on the pitch.
+
+## Your own music
+
+Put `menu.mp3` and `match.mp3` (or `.ogg`, `.wav`) in `assets/music`. Without a menu song the game plays its own built-in tune; without a match song you hear only the crowd.
+
+## Changing the models
+
+Material names in Blender choose the colours: anything using the material `kit` takes the shirt colour, `hair` the hair colour, and so on (see `Slot` in `src/World3D.cs`). Objects are found by name, such as `BODY` or `HAIR_Spiky`. The bone numbers and weights are stored in the two UV maps, `W0` and `W1`, so keep those when you edit `BODY`.
 
 ## Rules left out
 

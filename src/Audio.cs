@@ -2,13 +2,23 @@ using Raylib_cs;
 using static Raylib_cs.Raylib;
 namespace AnimeStriker;
 
-/// <summary>Every sound is synthesised at start-up, so there are no audio files to manage.</summary>
+/// <summary>Sound effects are synthesised at start-up. Music is too, unless you add assets/music/menu.mp3 or match.mp3 (.ogg and .wav also work).</summary>
 static class Audio
 {
     const int SR = 32000;
     static readonly Dictionary<string, Sound> bank = new();
     public static bool Muted, MusicOff; static bool ok; static float crowd = .3f, crowdTarget = .3f;
 
+    static readonly Music?[] songs = new Music?[2]; static readonly float[] songVol = new float[2]; // 0 menu, 1 match
+    static void LoadSongs()
+    {
+        string[] names = { "menu", "match" }; for (int i = 0; i < 2; i++) foreach (var ext in new[] { ".mp3", ".ogg", ".wav" })
+        {
+            var f = Path.Combine(AppContext.BaseDirectory, "assets", "music", names[i] + ext); if (songs[i] != null || !File.Exists(f)) continue; var m = LoadMusicStream(f); if (!IsMusicValid(m)) { Console.WriteLine($"Could not read {f}"); continue; }
+            m.Looping = true; SetMusicVolume(m, 0); PlayMusicStream(m); songs[i] = m;
+        }
+    }
+    public static string Songs => $"menu {(songs[0] == null ? "built-in" : "file")}, match {(songs[1] == null ? "none" : "file")}";
     public static void Init()
     {
         InitAudioDevice(); ok = IsAudioDeviceReady(); if (!ok) return;
@@ -37,7 +47,7 @@ static class Audio
         for (int i = 0; i < bed.Length; i++) { lp += (N() - lp) * .11f; lp2 += (lp - lp2) * .012f; bed[i] = (lp - lp2) * (.85f + .15f * S(i / (float)SR * .5f)); }
         for (int i = 0; i < SR; i++) { float k = i / (float)SR; bed[i] = bed[i] * k + bed[n + i] * (1 - k); }
         bank["crowd"] = Make(bed.AsSpan(0, n).ToArray());
-        bank["music"] = Make(Song()); SetSoundVolume(bank["music"], .32f);
+        bank["music"] = Make(Song()); SetSoundVolume(bank["music"], .32f); LoadSongs();
     }
 
     /// <summary>A 16-bar J-rock style loop on the classic IV-V-iii-vi progression.</summary>
@@ -100,7 +110,11 @@ static class Audio
         if (!ok) return;
         crowdTarget += (crowdBase - crowdTarget) * MathF.Min(1, dt * .6f); crowd += (crowdTarget - crowd) * MathF.Min(1, dt * 3);
         var c = bank["crowd"]; SetSoundVolume(c, Muted ? 0 : crowd); if (!IsSoundPlaying(c)) PlaySound(c);
-        var m = bank["music"]; bool want = music && !MusicOff && !Muted;
+        for (int i = 0; i < 2; i++) if (songs[i] is { } g) // fade between the menu and match songs
+        {
+            float to = MusicOff || Muted || music != (i == 0) ? 0 : i == 0 ? .55f : .28f; songVol[i] += (to - songVol[i]) * MathF.Min(1, dt * 2.5f); SetMusicVolume(g, songVol[i]); UpdateMusicStream(g);
+        }
+        var m = bank["music"]; bool want = music && !MusicOff && !Muted && songs[0] == null;
         if (want && !IsSoundPlaying(m)) PlaySound(m); if (!want && IsSoundPlaying(m)) StopSound(m);
     }
 }
