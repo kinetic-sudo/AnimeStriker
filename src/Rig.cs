@@ -53,7 +53,7 @@ static class Rig
         // dive direction is given on the world Y axis, keepers face along X, so convert
         if (roll != 0) { float q = cf > 0 ? 1 : -1; cr = MathF.Cos(roll * q); sr = MathF.Sin(roll * q); }
         var o = new Vector3(0, 0, hip + lift); float cl = MathF.Cos(lean), sl = MathF.Sin(lean); Vector3 T(float r, float h, float f = 0) => o + Wd(sl * h + cl * f, r, cl * h - sl * f);
-        J[Pel] = o; J[Nek] = T(0, torso); float hl = lean * .35f; J[Hed] = J[Nek] + Wd(MathF.Sin(hl) * .27f + .02f, 0, MathF.Cos(hl) * .27f); fwd = Vector3.Normalize(Wd(MathF.Cos(hl), 0, -MathF.Sin(hl) - (s.Act == Act.Sad ? .5f : 0))); up = Vector3.Normalize(Wd(MathF.Sin(hl), 0, MathF.Cos(hl)));
+        J[Pel] = o; J[Nek] = T(0, torso); float hl = lean * .35f; J[Hed] = J[Nek] + Wd(MathF.Sin(hl) * .245f + .02f, 0, MathF.Cos(hl) * .245f); fwd = Vector3.Normalize(Wd(MathF.Cos(hl), 0, -MathF.Sin(hl) - (s.Act == Act.Sad ? .5f : 0))); up = Vector3.Normalize(Wd(MathF.Sin(hl), 0, MathF.Cos(hl)));
         float tw = (th[1] - th[0]) * .13f;
         for (int i = 0; i < 2; i++)
         {

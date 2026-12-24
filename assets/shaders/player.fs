@@ -1,4 +1,4 @@
-in vec3 vP, vN, vB; flat in int vS; out vec4 o;
+in vec3 vP, vN, vB; in float vLip; flat in int vS; out vec4 o;
 uniform sampler2D texture0, texture1; uniform vec4 uPal[19]; uniform vec4 uNum, uGlow;
 // squad number, printed on the shirt with the digit strip
 float lod; float digit(vec2 u, float d) { if (d < 0.0 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return textureLod(texture0, vec2((d + .14 + u.x * .72) / 10.0, u.y), lod).r; }
@@ -9,6 +9,7 @@ void main() {
     if (uPass > .5) { o = vec4(mix(c * .28, vec3(.10, .07, .17), .45) * (uSky > 1.5 ? .7 : 1.0), 1); return; }
     lod = log2(max(length(fwidth(vB)) * 420.0, 1.0));
     vec3 n = normalize(vN), v = normalize(uCam - vP);
+    if (vS == 14 && vLip > .70) c = vec3(.98);
     if (vS == 1) {
         vec3 trim = uPal[2].rgb; float el = uNum.z; bool back = vB.x < 0.0; float torso = step(abs(vB.y), .2);
         if (uNum.w < .5) { // each club has its own shirt
@@ -28,7 +29,10 @@ void main() {
     vec3 shade = mix(uShade, uShade * vec3(1.18, .95, .92), (vS == 0 || vS == 5 || vS == 6) ? 1.0 : 0.0);
     vec3 col = c * mix(shade * mix(1.0, .86, deep), uSunC, lit);
     float rim = pow(1.0 - max(dot(n, v), 0.0), 3.5); col += rim * lit * .30 * mix(c, vec3(1), .5) + rim * .10 * uShade;
-    if (vS == 9) { float h = dot(n, normalize(v + vec3(0, 0, .9))); float band = smoothstep(.90, .925, h) * smoothstep(.985, .965, h) * step(.30, noise(vec2(atan(vB.y, vB.x) * 14.0, 1.0))); col += band * lit * .32 * mix(c, vec3(1), .6); } // the shine on anime hair
+    if (vS == 9) { // the zigzag halo of light that anime hair has
+        vec3 h = vB - vec3(0, 0, 1.764); float len = length(h), az = atan(h.y, h.x), zig = abs(fract(az * 3.4) - .5) * 2.0, e = h.z / len; float band = smoothstep(.60 + zig * .05, .615 + zig * .05, e) * smoothstep(.735 - zig * .06, .72 - zig * .06, e);
+        col += band * lit * .30 * mix(c, vec3(1), .55) * step(.22, hash(vec2(floor(az * 3.4 + .5), 2.0))) * smoothstep(.30, .24, len);
+    }
     if (vS == 7 || vS == 17) col += lit * smoothstep(.95, .97, dot(n, normalize(v + uSun))) * .35;
     col += uGlow.rgb * uGlow.a * (rim * 1.5 + .12);
     o = vec4(col, 1);

@@ -22,11 +22,11 @@ static unsafe class World3D
     public static bool Ready { get; private set; }
     static readonly Dictionary<string, Mesh> meshes = new();
     static Shader chr, stat, crowd, pitch, sky; static Material mChr, mStat, mCrowd, mPitch, mSky; static uint shFbo; static Texture2D shTex, digits, boards;
-    const int ShSize = 4096, FanMax = 6000; const float Big = 1.16f;
+    const int ShSize = 4096, FanMax = 9000; const float Big = 1.16f;
     static readonly Vector4[] vp = new Vector4[4], lp = new Vector4[4], bones = new Vector4[45], pal = new Vector4[(int)Slot.COUNT];
     static Vector3 sun, sunC, shadeC; static readonly Dictionary<(uint, string), int> locs = new();
     struct Seat { public Vector3 P; public float Yaw, Seed; public int Row; public bool Up; }
-    static Seat[] seats; static readonly Matrix4x4[] instA = new Matrix4x4[FanMax], instB = new Matrix4x4[FanMax];
+    static Seat[] seats;
 
     // ---------------------------------------------------------------- loading
     public static void Load()
@@ -191,11 +191,11 @@ static unsafe class World3D
         Rlgl.EnableFramebuffer(shFbo); Rlgl.Viewport(0, 0, ShSize, ShSize); Rlgl.ClearScreenBuffers(); for (int i = 0; i < ps.Length; i++) Player(ps[i], m.All[i].Def, m.All[i].Team, m.All[i].Gk, 0, false); Ball(ball, false, -1, White);
         Rlgl.DisableBackfaceCulling(); foreach (int s in new[] { -1, 1 }) { Static("GOAL", new(s * Match.HX, 0, 0), s < 0 ? MathF.PI : 0, true); foreach (int t in new[] { -1, 1 }) Static("FLAG", new(s * Match.HX, t * Match.HY, 0), 0, true); } Static("DUGOUT", default, 0, true);
         Rlgl.DisableFramebuffer(); Rlgl.Viewport(0, 0, fw, fh); mChr.Maps[1].Texture = shTex; mStat.Maps[1].Texture = shTex;
-        // 2. colour
-        Rlgl.DisableDepthMask(); DrawMesh(meshes["SKY"], mSky, I); Rlgl.EnableDepthMask(); Static("STADIUM"); Static("BOARDS"); Static("DUGOUT"); Crowd(cheer);
-        Vector4 Mk(Player p, float r) => p == null ? new(0, 0, 0, 0) : new(p.Pos, r, 1); U(pitch, "uMarkA", Mk(mark, .85f)); U(pitch, "uMarkB", Mk(recv, .7f)); DrawMesh(meshes["GROUND"], mPitch, I);
+        // 2. colour, nearest things first so that hidden grass and crowd are never shaded
+        Rlgl.EnableBackfaceCulling(); for (int i = 0; i < ps.Length; i++) { var p = m.All[i]; if (OnScreen(ps[i].Pos)) Player(ps[i], p.Def, p.Team, p.Gk, glow(p), true); } Ball(ball, true, spec, m.Teams[m.LastSide].Glow); Rlgl.DisableBackfaceCulling();
         foreach (int s in new[] { -1, 1 }) { Static("GOAL", new(s * Match.HX, 0, 0), s < 0 ? MathF.PI : 0); foreach (int t in new[] { -1, 1 }) Static("FLAG", new(s * Match.HX, t * Match.HY, 0)); }
-        Rlgl.EnableBackfaceCulling(); for (int i = 0; i < ps.Length; i++) { var p = m.All[i]; if (OnScreen(ps[i].Pos)) Player(ps[i], p.Def, p.Team, p.Gk, glow(p), true); } Ball(ball, true, spec, m.Teams[m.LastSide].Glow);
+        Vector4 Mk(Player p, float r) => p == null ? new(0, 0, 0, 0) : new(p.Pos, r, 1); U(pitch, "uMarkA", Mk(mark, .85f)); U(pitch, "uMarkB", Mk(recv, .7f)); Static("BOARDS"); Static("DUGOUT"); DrawMesh(meshes["GROUND"], mPitch, I);
+        Rlgl.EnableBackfaceCulling(); Crowd(cheer); Rlgl.DisableBackfaceCulling(); Static("STADIUM"); Rlgl.DisableDepthMask(); DrawMesh(meshes["SKY"], mSky, I); Rlgl.EnableDepthMask();
         Rlgl.DisableBackfaceCulling(); Rlgl.DisableDepthMask(); foreach (int s in new[] { -1, 1 }) { U(stat, "uBulge", new Vector4(ball, s == bulgeSide ? bulge : 0)); Static("NET", new(s * Match.HX, 0, 0), s < 0 ? MathF.PI : 0); }
         Rlgl.EnableDepthMask(); Rlgl.EnableBackfaceCulling(); Rlgl.DisableDepthTest();
     }
@@ -209,13 +209,15 @@ static unsafe class World3D
         Rlgl.DrawRenderBatchActive(); Rlgl.EnableDepthTest(); Rlgl.EnableDepthMask(); Player(pose, d, t, gk, burn * (.55f + .25f * MathF.Sin(Time * 14)), true, mood); Rlgl.DisableDepthTest();
     }
     static bool OnScreen(Vector2 p) { if (Stadium.Depth(p.Y, 1) < 1) return false; var q = Stadium.P(p.X, p.Y, 1); float s = Stadium.Scale(p.Y) * 2.5f; return q.X > -s && q.X < W + s && q.Y > -s && q.Y < H + s; }
+    /// <summary>Supporters are drawn as instances, in four groups: near or far, arms down or up. Far ones use a simpler model.</summary>
     static void Crowd(float cheer)
     {
-        int a = 0, b = 0; foreach (ref var s in seats.AsSpan())
+        Array.Clear(count); foreach (ref var s in seats.AsSpan())
         {
-            float d = Stadium.Depth(s.P.Y, s.P.Z); if (d < 2) continue; var q = Stadium.P(s.P); float k = Stadium.F / d * 1.6f; if (q.X < -k || q.X > W + k || q.Y < -k || q.Y > H + k * 1.5f) continue; bool up = s.Up; if (up ? a >= FanMax : b >= FanMax) continue;
-            ref var t = ref (up ? ref instA[a++] : ref instB[b++]); t = default; t.M11 = s.P.X; t.M21 = s.P.Y; t.M31 = s.P.Z; t.M41 = s.Yaw; t.M12 = s.Seed; t.M22 = s.Row; t.M32 = up ? 1 : 0;
+            float d = Stadium.Depth(s.P.Y, s.P.Z); if (d < 2) continue; var q = Stadium.P(s.P); float k = Stadium.F / d * 1.6f; if (q.X < -k || q.X > W + k || q.Y < -k || q.Y > H + k * 1.5f) continue; int g = (k < 52 ? 2 : 0) + (s.Up ? 1 : 0); if (count[g] >= FanMax) continue;
+            ref var t = ref inst[g][count[g]++]; t = default; t.M11 = s.P.X; t.M21 = s.P.Y; t.M31 = s.P.Z; t.M41 = s.Yaw; t.M12 = s.Seed; t.M22 = s.Row; t.M32 = s.Up ? 1 : 0;
         }
-        fixed (Matrix4x4* p = instA) if (a > 0) DrawMeshInstanced(meshes["FANUP"], mCrowd, p, a); fixed (Matrix4x4* p = instB) if (b > 0) DrawMeshInstanced(meshes["FAN"], mCrowd, p, b);
+        for (int g = 0; g < 4; g++) if (count[g] > 0) fixed (Matrix4x4* p = inst[g]) DrawMeshInstanced(meshes[fans[g]], mCrowd, p, count[g]);
     }
+    static readonly string[] fans = { "FAN", "FANUP", "FANLO", "FANLOUP" }; static readonly int[] count = new int[4]; static readonly Matrix4x4[][] inst = { new Matrix4x4[FanMax], new Matrix4x4[FanMax], new Matrix4x4[FanMax], new Matrix4x4[FanMax] };
 }
