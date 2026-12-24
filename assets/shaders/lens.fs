@@ -6,7 +6,7 @@ vec3 film(vec3 c) { c = vec3(dot(c, vec3(.59719, .35458, .04823)), dot(c, vec3(.
 void main() {
     vec4 t = texture(uTex, vU); vec3 c = t.rgb; vec2 px = 1.0 / vec2(textureSize(uTex, 0));
     if (uCut < .5) {
-        float d = z(vU); if (uDof.y > .001) { float r = coc(d); vec3 s = c; float w = 1.0, a = hash(gl_FragCoord.xy) * 6.283; for (int i = 1; i < 22; i++) { float k = sqrt(float(i) / 22.0), f = a + float(i) * 2.39996; vec2 u = vU + vec2(cos(f), sin(f)) * k * 26.0 * px * vec2(textureSize(uTex, 0)).y / 1080.0; float q = coc(z(u)), dd = z(u), m = smoothstep(k - .15, k + .05, dd < d ? q : min(q, r)); s += min(textureLod(uTex, u, 0.0).rgb, vec3(12)) * m; w += m; } c = s / w; }
+        float d = z(vU); if (uDof.y > .001) { float r = coc(d); vec3 s = c; float w = 1.0, a = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) * 6.283; for (int i = 1; i < 40; i++) { float k = sqrt(float(i) / 40.0), f = a + float(i) * 2.39996; vec2 u = vU + vec2(cos(f), sin(f)) * k * 26.0 * px * vec2(textureSize(uTex, 0)).y / 1080.0; float q = coc(z(u)), dd = z(u), m = smoothstep(k - .15, k + .05, dd < d ? q : min(q, r)); s += min(textureLod(uTex, u, 0.0).rgb, vec3(12)) * m; w += m; } c = s / w; }
         else { vec3 b = (texture(uTex, vU + vec2(px.x, 0)).rgb + texture(uTex, vU - vec2(px.x, 0)).rgb + texture(uTex, vU + vec2(0, px.y)).rgb + texture(uTex, vU - vec2(0, px.y)).rgb) * .25; c = max(c + clamp((c - b) * .35, -.12 * c - .01, .12 * c + .01), 0.0); }
         c *= mix(1.0, texture(uAO, vU).r, .9); c += texture(uGlowT, vU).rgb * uGrade.y; vec2 q = vU - .5; c *= 1.0 - uGrade.z * dot(q, q) * 1.5;
     } else c /= max(t.a, .001);

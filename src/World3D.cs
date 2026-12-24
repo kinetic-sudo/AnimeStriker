@@ -40,6 +40,7 @@ static unsafe class World3D
         shTex = GL.Gen(GL.GenTextures); GL.BindTexture(GL.TEX2D, shTex); GL.TexImage2D(GL.TEX2D, 0, (int)GL.DEPTH32F, ShSize, ShSize, 0, GL.DEPTHC, GL.FLOAT, null); foreach (var (k, v) in new[] { (0x2801u, GL.LINEAR), (0x2800u, GL.LINEAR), (0x2802u, GL.CLAMP), (0x2803u, GL.CLAMP), (0x884Cu, 0x884Eu), (0x884Du, GL.LEQUAL) }) GL.TexParameteri(GL.TEX2D, k, (int)v);
         shFbo = GL.Gen(GL.GenFramebuffers); GL.BindFramebuffer(GL.FBO, shFbo); GL.FramebufferTexture2D(GL.FBO, GL.DEPTHA, GL.TEX2D, shTex, 0); GL.DrawBuffer(0); GL.ReadBuffer(0); GL.BindFramebuffer(GL.FBO, 0); empty = GL.Gen(GL.GenVertexArrays);
         LoadActors(Path.Combine(assets, "actors.bin")); Rig.Load(Path.Combine(assets, "motion.bin")); LoadGlb(Path.Combine(assets, "models.glb")); MakeGround(); MakeNet(); MakeSeats(); MakeBall(); MakeText(); GL.BindVertexArray(0);
+        foreach (var f in Directory.GetFiles(Path.Combine(assets, "tex"))) Tex(Path.GetFileName(f)); // all pictures now, so nothing loads in the middle of a match
     }
 
     // one vertex: position 3f, normal + scalp 4 bytes, uv 2f, joy morph 3 shorts + slot, effort morph 3 shorts, four bones, four weights
@@ -206,7 +207,7 @@ static unsafe class World3D
     static void Outfit(PlayerDef d, TeamDef t, bool gk, float fan = 0)
     {
         var k = Look.Of(d); var kit = gk ? t.GkKit : t.Kit; var trim = gk ? Mix(kit, Ink, .8f) : t.Trim; U("uKit", Lin4(kit)); U("uTrim", Lin4(trim)); U("uShorts", Lin4(gk ? Mix(kit, Ink, .75f) : t.Shorts)); U("uSock", Lin4(gk ? kit : t.Sock)); int b = d.Number % 5; U("uBoot", b == 0 ? new Vector4(.75f, .06f, .03f, 1) : b == 1 ? new Vector4(.012f, .012f, .015f, 1) : b == 2 ? new Vector4(.72f, .72f, .72f, 0) : b == 3 ? new Vector4(.55f, .75f, .05f, 0) : new Vector4(.02f, .10f, .55f, 1));
-        U("uHair", new Vector4(k.HairCol, k.Mesh == null ? .9f : .75f)); U("uIris", new Vector4(k.Eye, k.EyeMix)); U("uSkin", new Vector4(k.Tone, 1)); U("uBeard", k.Beard); int ti = Array.IndexOf(Data.Teams, t), id = Array.IndexOf(t.Squad, d); U("uNum", new Vector4(d.Number >= 10 ? d.Number / 10 : -1, d.Number % 10, ti * 11 + id, ti)); U("uDesign", gk ? 4 : ti); U("uFan", fan);
+        U("uHair", new Vector4(k.HairCol, k.Mesh == null ? .9f : .75f)); U("uIris", new Vector4(k.Eye, k.EyeMix)); U("uSkin", new Vector4(k.Tone, 1)); U("uBeard", k.Beard); int ti = Array.IndexOf(Data.Teams, t), id = Array.IndexOf(t.Squad, d); U("uNum", new Vector4(d.Number >= 10 ? d.Number / 10 : -1, d.Number % 10, ti * 11 + id, ti)); U("uDesign", gk ? 4 : ti); U("uLong", gk ? 1 : 0); U("uFan", fan);
     }
     /// <summary>Draws one person with the bones already set. Far away, lighter models are used.</summary>
     static void Person(PlayerDef d, bool gk, bool far, bool depth)
@@ -270,7 +271,7 @@ static unsafe class World3D
     /// <param name="s">half the face width in pixels</param><param name="mood">0 calm, 1 fierce, 2 shouting with joy</param>
     public static void Bust(PlayerDef d, TeamDef t, Vector2 c, float s, int mood, bool gk, bool flip)
     {
-        const int BW = 1200, BH = 1500; const float Tall = 1.5f, D = 3.2f; Rlgl.DrawRenderBatchActive(); bust ??= new(BW, BH, true, true); var keep = Stadium.Sky; Stadium.Sky = AnimeStriker.Sky.Sunset; Weather(); Stadium.Sky = keep; exposure = .78f; night = 1; // one key light and two rim lights
+        const int BW = 1200, BH = 1500; const float Tall = 1.5f, D = 3.2f; Rlgl.DrawRenderBatchActive(); int cut; GL.GetIntegerv(0xC11, &cut); GL.Disable(0xC11); bust ??= new(BW, BH, true, true); var keep = Stadium.Sky; Stadium.Sky = AnimeStriker.Sky.Sunset; Weather(); Stadium.Sky = keep; exposure = .78f; night = 1; // one key light and two rim lights
         sunD = Vector3.Normalize(new Vector3(flip ? .75f : -.75f, -.9f, .62f)); sunC = new Vector3(1, .95f, .88f) * 6.5f; l2D[0] = Vector3.Normalize(new(flip ? -.9f : .9f, .45f, .35f)); l2D[1] = Vector3.Normalize(new(flip ? .8f : -.8f, .7f, .5f)); l2D[2] = Vector3.Normalize(new(flip ? -.6f : .6f, -.8f, .1f)); l2C = new Vector3(1.0f, 1.1f, 1.3f) * 2.4f;
         var pose = new Pose { Face = -MathF.PI / 2 + (flip ? -.38f : .38f), Mix = 1, Pos = new(0, 0) }; Bones(pose); var h = Rig.Head; cam = new(h.X, h.Y - D, h.Z - .02f); float top = h.Z + .34f, mid = top - Tall / 2, k = 2 * D / Tall, kx = k * BH / BW; px = Tall / (D * BH);
         vp[0] = new(kx, 0, 0, -cam.X * kx); vp[3] = new(0, 1, 0, -cam.Y); vp[1] = new Vector4(0, 0, k, -cam.Z * k) + vp[3] * ((cam.Z - mid) * k / D); vp[2] = vp[3] * (20.1f / 19.9f); vp[2].W -= 2 * 20 * .1f / 19.9f;
@@ -279,7 +280,7 @@ static unsafe class World3D
         State(false); GL.BindFramebuffer(GL.FBO, shFbo); GL.Viewport(0, 0, ShSize, ShSize); GL.Clear(GL.DBIT); GL.Disable(GL.CULL); Use(actorD); U("uLP", lp); U("uDepthOnly", 1); U("uBone", bones); U("uFace", Mood(pose, mood)); Person(d, gk, false, true);
         bust.Begin(); State(true); Common(actor, 0); U("uDepthOnly", 0); U("uWet", .35f); U("uEncode", 0); U("uBone", bones); U("uFace", Mood(pose, mood)); Outfit(d, t, gk); Person(d, gk, false, false); bust.Resolve();
         // through the film curve into an ordinary picture, then onto the screen
-        bustOut ??= new(BW, BH, false, false, GL.RGBA8); GL.Disable(GL.DEPTH_TEST); GL.Disable(GL.A2C); GL.Disable(0x809F); GL.Disable(GL.CULL); bustOut.Bind(); Use(lens); T("uTex", 0, bust.Tex); U("uGrade", new Vector4(exposure, 0, 0, 0)); U("uTime", 0); U("uCut", 1); Full(); Restore();
+        bustOut ??= new(BW, BH, false, false, GL.RGBA8); GL.Disable(GL.DEPTH_TEST); GL.Disable(GL.A2C); GL.Disable(0x809F); GL.Disable(GL.CULL); bustOut.Bind(); Use(lens); T("uTex", 0, bust.Tex); U("uGrade", new Vector4(exposure, 0, 0, 0)); U("uTime", 0); U("uCut", 1); T("uDepth", 3, bust.Depth); Full(); Restore(); if (cut != 0) GL.Enable(0xC11);
         float u = s / .082f, hh = Tall * u, ww = hh * BW / BH; var tx = new Texture2D { Id = bustOut.Tex, Width = BW, Height = BH, Mipmaps = 1, Format = PixelFormat.UncompressedR8G8B8A8 }; DrawTexturePro(tx, new Rectangle(0, 0, BW, -BH), new Rectangle(c.X - ww / 2, c.Y - (top - h.Z - .06f) * u, ww, hh), default, 0, White); Rlgl.DrawRenderBatchActive();
     }
     static Target bustOut;
@@ -326,7 +327,7 @@ class Look
         if (all.TryGetValue(d, out var k)) return k; k = new(); int h = 0; foreach (char c in d.Name) h = h * 31 + c; h &= 0xffff; bool dark = d.Skin.R < 200, deep = d.Skin.R < 150; string[] jp = { "jp1", "jp2", "jp3", "jp4" }; k.Head = faces.TryGetValue(d.Name, out var f) ? f : deep ? "af1" : dark ? "in1" : jp[h % 4]; bool woman = k.Head.StartsWith("fe");
         k.Mesh = d.Hair switch { Hair.Spiky => "short01", Hair.Swept => "short04", Hair.Long => woman ? "long01" : "ponytail01", Hair.Curly => h % 3 == 0 ? "afro01" : "short02", Hair.Tail => "ponytail01", _ => null };
         // keep the character's own hair colour, but as natural or dyed hair rather than paint
-        var c0 = new Vector3(d.HairCol.R, d.HairCol.G, d.HairCol.B) / 255; float l = Vector3.Dot(c0, new(.3f, .6f, .1f)), sat = MathF.Max(c0.X, MathF.Max(c0.Y, c0.Z)) - MathF.Min(c0.X, MathF.Min(c0.Y, c0.Z)); var g = Vector3.Lerp(new Vector3(l), c0, sat > .35f && c0.Z > c0.X ? .55f : .8f) * (l > .75f ? .85f : .75f); k.HairCol = Vector3.Max(new Vector3(MathF.Pow(g.X, 2.2f), MathF.Pow(g.Y, 2.2f), MathF.Pow(g.Z, 2.2f)) * .8f, new Vector3(.006f, .005f, .005f));
+        var c0 = new Vector3(d.HairCol.R, d.HairCol.G, d.HairCol.B) / 255; float l = Vector3.Dot(c0, new(.3f, .6f, .1f)), cold = Math.Clamp((c0.Z - c0.X) * 4, 0, 1); var g = Vector3.Lerp(new Vector3(l), c0, Gfx.Lerp(.75f, .22f, cold)) * (l > .7f ? .82f : Gfx.Lerp(.62f, .42f, cold)); k.HairCol = Vector3.Max(new Vector3(MathF.Pow(g.X, 2.2f), MathF.Pow(g.Y, 2.2f), MathF.Pow(g.Z, 2.2f)) * .8f, new Vector3(.006f, .005f, .005f));
         var e = new Vector3(d.Eye.R, d.Eye.G, d.Eye.B) / 255; k.Eye = Vector3.Lerp(new(.10f, .045f, .02f), new Vector3(MathF.Pow(e.X, 2.2f), MathF.Pow(e.Y, 2.2f), MathF.Pow(e.Z, 2.2f)) * .6f, .55f); k.Tone = new Vector3(1, .985f, .97f) * (.92f + .12f * (h % 7) / 6f); k.Beard = woman || h % 5 < 2 ? 0 : .10f + .5f * (h % 11) / 10f * (dark ? 1 : .6f); return all[d] = k;
     }
 }
