@@ -30,3 +30,15 @@
 /private/tmp/claude-501/s/746151004303/scratchpad/new/AnimeStriker.dll
 /private/tmp/claude-501/s/746151004303/scratchpad/new/AnimeStriker.pdb
 /Users/kinetic/workspace/AnimeStriker/obj/Release/net11.0/AnimeStriker.sourcelink.json
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/models.glb
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/music/README.txt
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/common.glsl
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/crowd.vs
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/ground.vs
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/pitch.fs
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/player.fs
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/player.vs
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/sky.fs
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/sky.vs
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/static.fs
+/Users/kinetic/workspace/AnimeStriker/bin/Release/net11.0/assets/shaders/static.vs
