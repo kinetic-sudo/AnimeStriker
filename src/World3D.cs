@@ -100,15 +100,16 @@ static unsafe class World3D
         Sheet((u, v) => new(2.1f - 1.1f * v, -G + 2 * G * u, h * v), 2 * G, 2.68f, 28, 10); Sheet((u, v) => new(1f * v, -G + 2 * G * u, h + .02f), 2 * G, 1, 28, 4);
         foreach (int s in new[] { -1, 1 }) Sheet((u, v) => new((2.1f - 1.1f * v) * u, s * G, h * v), 1.7f, h, 6, 8); meshes["NET"] = Build(p, n, uv, uv2, ix);
     }
+    static void Print(ref Image im, string s, Vector2 at, float size, Color c) { var b = System.Text.Encoding.UTF8.GetBytes(s + "\0"); fixed (Image* i = &im) fixed (byte* t = b) ImageDrawTextEx(i, Gfx.Font, (sbyte*)t, at, size, 0, c); }
     static void MakeDigits()
     {
-        var im = GenImageColor(1280, 160, C(0, 0, 0, 255)); for (int i = 0; i < 10; i++) { var m = MeasureTextEx(Font, i.ToString(), 150, 0); ImageDrawTextEx(ref im, Font, i.ToString(), new(i * 128 + 64 - m.X / 2, 80 - m.Y / 2), 150, 0, White); }
+        var im = GenImageColor(1280, 160, C(0, 0, 0, 255)); for (int i = 0; i < 10; i++) { var m = MeasureTextEx(Gfx.Font, i.ToString(), 150, 0); Print(ref im, i.ToString(), new(i * 128 + 64 - m.X / 2, 80 - m.Y / 2), 150, White); }
         digits = LoadTextureFromImage(im); UnloadImage(im); GenTextureMipmaps(ref digits); SetTextureFilter(digits, TextureFilter.Trilinear);
     }
     static void MakeBoards()
     {
         string[] ads = { "KAZE COLA", "RAMEN BOLT", "MOON BOOTS", "NEKO MART", "HYPER TEA", "STAR RAIL TOYS" }; Color[] cs = { C(230, 50, 70), C(30, 60, 150), C(250, 180, 30), C(20, 150, 130), C(120, 60, 180), C(240, 110, 40) };
-        var im = GenImageColor(1024, 768, Ink); for (int i = 0; i < 6; i++) { ImageDrawRectangle(ref im, 0, i * 128, 1024, 128, cs[i]); ImageDrawRectangle(ref im, 0, i * 128 + 104, 1024, 10, Mix(cs[i], White, .55f)); float sz = 92; var m = MeasureTextEx(Font, ads[i], sz, 0); ImageDrawTextEx(ref im, Font, ads[i], new(512 - m.X / 2, i * 128 + 54 - m.Y / 2), sz, 0, White); }
+        var im = GenImageColor(1024, 768, Ink); for (int i = 0; i < 6; i++) { ImageDrawRectangle(ref im, 0, i * 128, 1024, 128, cs[i]); ImageDrawRectangle(ref im, 0, i * 128 + 104, 1024, 10, Mix(cs[i], White, .55f)); float sz = 92; var m = MeasureTextEx(Gfx.Font, ads[i], sz, 0); Print(ref im, ads[i], new(512 - m.X / 2, i * 128 + 54 - m.Y / 2), sz, White); }
         boards = LoadTextureFromImage(im); UnloadImage(im); GenTextureMipmaps(ref boards); SetTextureFilter(boards, TextureFilter.Anisotropic8X);
     }
     /// <summary>One seat per supporter, following the same U-shaped bowl that was modelled in Blender.</summary>

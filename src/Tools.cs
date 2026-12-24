@@ -35,9 +35,18 @@ static class Tools
         void Snap(string name) { for (int i = 0; i < 2; i++) { BeginDrawing(); ClearBackground(Gfx.Ink); Gfx.BeginFrame(); g.Draw(); EndMode2D(); EndDrawing(); } var im = LoadImageFromScreen(); ExportImage(im, Path.Combine(dir, $"{n++:00}_{name}.png")); UnloadImage(im); }
         Gfx.BeginFrame(); EndMode2D(); Gfx.Time = 2; for (int i = 0; i < 400; i++) { g.M.Update(1 / 60f, default); g.Camera(1 / 60f); } Snap("title"); g.Force(Screen.Teams); Snap("teams"); g.Force(Screen.Versus, null, 2, 3); Snap("versus"); g.Force(Screen.Help); Snap("help");
         g.ForceCup(1); g.Force(Screen.Bracket, null, 0, 2); Snap("bracket"); g.ForceCup(2); Snap("champions"); g.ForceCup(0);
-        var m = new Match(Data.Teams[0], Data.Teams[1], -1, .6f, 150, false); g.Force(Screen.Play, m); m.Ctrl = m.All[Match.Last];
+        var m = new Match(Data.Teams[0], Data.Teams[1], -1, .6f, 1200, false); g.Force(Screen.Play, m); m.Ctrl = m.All[Match.Last];
         void Run(Func<bool> until, int max = 40000) { for (int i = 0; i < max && !until(); i++) { m.Update(1 / 60f, default); Gfx.Time += 1 / 60f; g.Camera(1 / 60f); if (m.Phase == Phase.HalfTime && m.Wipe < 0) m.NextHalf(); } }
         Run(() => m.Phase == Phase.Restart && m.PhaseT > .9f); Snap("kickoff"); int c = 0; Run(() => c++ > 420 && m.Phase == Phase.Play); Snap("play"); Run(() => m.All.Any(p => p.S.Act == Act.Slide && p.S.ActT > .25f)); Snap("slide"); Run(() => m.CutT > .95f); Snap("cutin"); Run(() => m.CutT < 0 && m.Spec >= 0 && m.SpecT > .16f); Snap("special"); Run(() => m.All[0].S.Act == Act.Dive && m.All[0].S.ActT > .25f || m.All[Match.N].S.Act == Act.Dive && m.All[Match.N].S.ActT > .25f); Snap("dive");
-        Run(() => m.Phase == Phase.Goal && m.PhaseT > .4f); Snap("goal"); Run(() => m.Phase == Phase.Goal && m.PhaseT > 2f); Snap("celebrate"); Run(() => m.Phase == Phase.Replay && m.PhaseT > 1.5f); Snap("replay"); g.Force(Screen.Play, m, 0, 1, 1); Run(() => m.Phase == Phase.Restart && m.Kind == Restart.Corner && m.PhaseT > .8f); Snap("sunset_corner"); g.Force(Screen.Play, m, 0, 1, 2); c = 0; Run(() => c++ > 300 && m.Phase == Phase.Play); Snap("night"); Run(() => m.Phase == Phase.FullTime && m.PhaseT > 2); Snap("fulltime");
+        Run(() => m.Phase == Phase.Goal && m.PhaseT > .4f); Snap("goal"); Run(() => m.Phase == Phase.Goal && m.PhaseT > 2f); Snap("celebrate"); Run(() => m.Phase == Phase.Replay && m.PhaseT > 1.5f); Snap("replay"); g.Force(Screen.Play, m, 0, 1, 1); Run(() => m.Phase == Phase.Restart && m.Kind == Restart.Corner && m.PhaseT > .8f); Snap("sunset_corner"); g.Force(Screen.Play, m, 0, 1, 2); c = 0; Run(() => c++ > 300 && m.Phase == Phase.Play); Snap("night"); Run(() => m.Phase == Phase.FullTime && m.PhaseT > 2, 400000); Snap("fulltime");
+        // the other clubs, and close-ups
+        foreach (var (a, b, sk) in new[] { (2, 3, 0), (4, 5, 1) }) { m = new Match(Data.Teams[a], Data.Teams[b], -1, .6f, 1200, false); g.Force(Screen.Play, m, a, b, sk); m.Ctrl = m.All[Match.Last]; Run(() => m.Phase == Phase.Goal && m.PhaseT > 2f); Snap("celebrate_" + m.Scorer.Def.Name); Run(() => m.Phase == Phase.Play && m.PhaseT > 5); Snap("play_" + m.Teams[0].Short); }
+    }
+    /// <summary>Plays with drawing on and reports the frame time: "--bench".</summary>
+    public static void Bench()
+    {
+        var g = new Game(); SetTargetFPS(0); var m = new Match(Data.Teams[0], Data.Teams[1], -1, .6f, 300, false) { Quiet = true }; g.Force(Screen.Play, m); var t = new List<double>(); var w = new System.Diagnostics.Stopwatch();
+        for (int i = 0; i < 900; i++) { w.Restart(); m.Update(1 / 60f, default); Gfx.Time += 1 / 60f; g.Camera(1 / 60f); BeginDrawing(); ClearBackground(Gfx.Ink); Gfx.BeginFrame(); g.Draw(); EndMode2D(); EndDrawing(); if (i > 60) t.Add(w.Elapsed.TotalMilliseconds); }
+        t.Sort(); Console.WriteLine($"{GetRenderWidth()}x{GetRenderHeight()}: median {t[t.Count / 2]:0.0} ms, 95% {t[(int)(t.Count * .95)]:0.0} ms, worst {t[^1]:0.0} ms");
     }
 }
