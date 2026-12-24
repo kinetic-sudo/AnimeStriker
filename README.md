@@ -1,6 +1,6 @@
 # Anime Striker
 
-A 7-a-side anime football (soccer) game in C#, drawn with raylib through the Raylib-cs package.
+An 11-a-side anime football (soccer) game in C#, drawn with raylib through the Raylib-cs package.
 
 ## Run it on your Mac
 
@@ -18,7 +18,7 @@ The first start needs internet, because it downloads Raylib-cs. After that the g
 |---|---|---|
 | Move and aim | Arrows or WASD | Left stick |
 | Sprint | Shift | RB / RT |
-| Pass / switch player when defending | J or Z | A |
+| Pass / switch player when defending (press early for a one-touch pass) | J or Z | A |
 | Shoot (hold) / slide tackle when defending | K or X | B or X |
 | Lob or cross | L or C | Y |
 | Special shot when SPIRIT is full | Space | LT |
@@ -38,6 +38,10 @@ The first start needs internet, because it downloads Raylib-cs. After that the g
 | `src/Audio.cs` | Sound effects and music, generated in code |
 
 `dotnet run -c Release -- --sim` plays computer matches without a window and prints statistics, which helps when you change the balance.
+
+## Your own character art
+
+Put a PNG named after the player in `assets/portraits`, for example `assets/portraits/SHION.png`, and the menus and cut-ins use it in place of the drawn portrait. Use a transparent background, a head-and-shoulders pose facing the viewer, the face centred left to right, and the eyes about a third of the way down. The players on the pitch are still drawn by `src/Rig.cs`.
 
 ## Rules left out
 

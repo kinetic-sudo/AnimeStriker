@@ -87,7 +87,7 @@ static class Portrait
         }
         if (d.Gear == Gear.Patch) // navy bandana and an eyepatch
         {
-            var navy = C(34, 52, 110); Stroke(M(-.95f, -.42f, .46f, .1f, .97f, .3f), ink * 2.2f, Ink, false); Fill(Smooth(M(.16f, -.14f, .46f, -.22f, .78f, -.12f, .74f, .26f, .48f, .46f, .2f, .28f), true, 5), Ink);
+            var navy = C(34, 52, 110); Stroke(M(.02f, -.86f, .46f, .1f, .97f, .3f), ink * 1.7f, Ink, false); Fill(Smooth(M(.16f, -.14f, .46f, -.22f, .78f, -.12f, .74f, .26f, .48f, .46f, .2f, .28f), true, 5), Ink);
             Fill(Smooth(M(-1.12f, -.5f, -1.02f, -1.05f, -.5f, -1.52f, .1f, -1.6f, .7f, -1.42f, 1.08f, -.98f, 1.12f, -.5f, .6f, -.8f, 0, -.9f, -.6f, -.8f), true, 5), navy); Stroke(Smooth(M(-1.05f, -.68f, -.55f, -.98f, 0, -1.07f, .55f, -.98f, 1.05f, -.68f), false, 6), ink * 1.6f, t.Trim, false);
             Fill(Smooth(M(1.02f, -.72f, 1.5f, -.95f + wind, 1.72f, -.62f + wind, 1.3f, -.5f), true, 5), navy); Fill(Smooth(M(1.02f, -.6f, 1.42f, -.3f + wind, 1.5f, .1f + wind, 1.12f, -.2f), true, 5), Shade(navy));
         }

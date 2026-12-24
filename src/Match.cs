@@ -43,7 +43,7 @@ class Match
     public float KickT, Curl, SpecT; public readonly List<Vector3> Trail = new();
     public int[] Score = new int[2]; public int[] Shots = new int[2], OnTarget = new int[2]; public float[] Poss = new float[2]; public float[] Spirit = { .35f, .35f };
     public Phase Phase; public Restart Kind; public int KSide; public Vector2 Spot; public Player Taker; public float PhaseT, Clock; public int Half = 1;
-    public float Charge; public bool Charging; float shotBuf; float ctrlCd;
+    public float Charge; public bool Charging; float shotBuf, passBuf, ctrlCd; bool lobBuf; Vector2 stick;
     public Player Scorer; public bool OwnGoal; public List<(int side, string name, int min)> Goals = new();
     public float CutT = -1; public Player CutP; Vector3 cutTarget;
     public float Wipe = -1; bool wiped; Action onWipe;
@@ -121,6 +121,8 @@ class Match
     // ------------------------------------------------------------------ main update
     public void Update(float dt, Input inp)
     {
+        // the keys only know 8 directions: ease between them so runs curve and releasing a diagonal does not twist the player
+        stick = inp.Move == default ? stick * MathF.Exp(-dt * 30) : stick + (inp.Move - stick) * (1 - MathF.Exp(-dt * 20)); if (stick.LengthSquared() < .01f) stick = default;
         BannerT -= dt; Shake = MathF.Max(0, Shake - dt * 2.2f); Flash = MathF.Max(0, Flash - dt * 2.5f);
         UpdateFx(dt);
         if (Wipe >= 0) { Wipe += dt / .55f; if (Wipe > .5f && !wiped) { wiped = true; onWipe?.Invoke(); } if (Wipe >= 1) Wipe = -1; if (!wiped) return; }
@@ -198,22 +200,25 @@ class Match
     // ------------------------------------------------------------------ human control
     void HumanActions(float dt, Input inp)
     {
-        if (Human < 0) return; shotBuf -= dt; ctrlCd -= dt;
+        if (Human < 0) return; shotBuf -= dt; passBuf -= dt; ctrlCd -= dt;
         if (Owner != null && Owner.Side == Human) { if (Ctrl != Owner && !Owner.Gk) { Ctrl = Owner; Charging = false; } }
         else if (Receiver != null && Receiver.Side == Human && !Receiver.Gk) Ctrl = Receiver;
         else
         {
             var at = XY(Ball) + XY(BV) * .35f; var (d, p) = Nearest(at, Human);
-            if (p != null && p != Ctrl && (inp.Switch || Ctrl.S.Act == Act.Fall || (ctrlCd <= 0 && Vector2.Distance(Ctrl.Pos, at) > d + 7)))
+            if (p != null && p != Ctrl && (inp.Switch || Ctrl.S.Act == Act.Fall || (ctrlCd <= 0 && Vector2.Distance(Ctrl.Pos, at) > d + (inp.Move == default ? 6 : 14))))
             {
                 if (inp.Switch && p == Ctrl) p = Nearest(at, Human, false, Ctrl).p; Ctrl = p; ctrlCd = 1; if (inp.Switch) Snd("move", .4f);
             }
             else if (inp.Switch && p == Ctrl) { var q = Nearest(at, Human, false, Ctrl).p; if (q != null) { Ctrl = q; ctrlCd = 1.5f; Snd("move", .4f); } }
         }
-        var c = Ctrl; if (c == null || c.Busy > 0) { return; }
+        var c = Ctrl; if (c == null) return;
+        if ((inp.Pass || inp.Lob) && LastSide == Human && (Owner != c || c.Busy > 0)) { passBuf = .45f; lobBuf = inp.Lob; } // pressed early: play it as soon as the ball arrives
+        if (c.Busy > 0) return;
         if (Owner == c)
         {
             if (shotBuf > 0) { shotBuf = 0; Shoot(c, .55f, AimY(c, inp.Move.Y)); return; }
+            if (passBuf > 0) { passBuf = 0; PassTo(c, PickReceiver(c, inp.Move), lobBuf); return; }
             if (inp.Pass) PassTo(c, PickReceiver(c, inp.Move), false);
             else if (inp.Lob) PassTo(c, PickReceiver(c, inp.Move), true);
             else if (inp.Special && Spirit[c.Side] >= 1 && c.Pos.X * Dir(c.Side) > -2) StartSpecial(c);
@@ -435,7 +440,7 @@ class Match
             else if (!play) { if (Phase == Phase.Restart && p != Taker && PhaseT > .4f) { var h = p.Gk ? new Vector2(-Dir(p.Side) * (HX - 1), 0) : p.Pos; if (p == Ctrl && p.Side == Human) want = inp.Move * top * .7f; else want = Limit((h - p.Pos) * 2, 2); if (Kind == Restart.KickOff && (p.Pos.X + want.X * .2f) * Dir(p.Side) > -.5f) want.X = 0; } }
             else if (p == Ctrl && p.Side == Human)
             {
-                want = inp.Move; sprint = inp.Sprint; if (want.LengthSquared() > 1) want = Norm(want);
+                want = stick; sprint = inp.Sprint; if (want.LengthSquared() > 1) want = Norm(want);
                 if (want.LengthSquared() < .05f && Owner == null && (Receiver == p || (LastSide == Human && Receiver == null && Vector2.Distance(p.Pos, bp) < 5))) want = Norm(Chase(p) - p.Pos);
                 // running on to a pass: bend the player's own input towards the ball so a held key does not miss it
                 else if (Receiver == p && Owner == null) want = Norm(want * .4f + Norm(Chase(p) - p.Pos));
@@ -448,7 +453,7 @@ class Match
             else want = OffBall(p, top, p == (p.Side == 0 ? press0 : press1), ref sprint);
             if (p.Side != Human && Human >= 0) want *= .82f + Diff * .19f;
             if (p == Owner) want *= .9f; if (sprint && want.LengthSquared() > 4) { p.Stam = MathF.Max(0, p.Stam - dt * .1f); want *= 1.1f + .22f * MathF.Min(1, p.Stam * 3); } else p.Stam = MathF.Min(1, p.Stam + dt * .06f); if (p.Busy > 0 && p.S.Act is Act.Kick or Act.Header or Act.Stagger) want *= p.S.Act == Act.Stagger ? .15f : .5f;
-            p.Sprint = sprint; var was = p.Vel; p.Vel = Steer(p.Vel, want, p == Owner, dt); float v = p.Vel.Length();
+            p.Sprint = sprint; var was = p.Vel; p.Vel = Steer(p.Vel, want, p == Owner, dt, p == Ctrl && p.Side == Human ? 1.45f : 1); float v = p.Vel.Length();
             p.S.Tilt += Limit((p.Vel - was) / MathF.Max(dt, .001f) * .016f, .3f) * (1 - MathF.Exp(-dt * 9)); // lean into starts, stops and turns
             bool act = p.S.Act is Act.Kick or Act.Header;
             if (!act) { if (v > .7f) p.S.Face = Turn(p.S.Face, MathF.Atan2(p.Vel.Y, p.Vel.X), dt * (p == Owner ? 10 : 11)); else if (p != Taker || Phase != Phase.Restart) { if (Phase is Phase.FullTime or Phase.HalfTime) p.S.Face = Turn(p.S.Face, -MathF.PI / 2, dt * 5); else if (!p.S.Hold) p.S.Face = Turn(p.S.Face, MathF.Atan2(bp.Y - p.Pos.Y, bp.X - p.Pos.X), dt * 8); } }
@@ -459,11 +464,11 @@ class Match
         for (int i = 0; i < N * 2; i++) for (int j = i + 1; j < N * 2; j++) { var d = All[j].Pos - All[i].Pos; float l = d.Length(); if (l < .8f && l > .001f) { var m = d / l * (.8f - l) * .5f; if (All[i] != Taker || Phase != Phase.Restart) All[i].Pos -= m; if (All[j] != Taker || Phase != Phase.Restart) All[j].Pos += m; } }
     }
     /// <summary>Momentum. Quick off the mark but slower to gain top speed, firm braking, and turns that get wider the faster you run.</summary>
-    static Vector2 Steer(Vector2 vel, Vector2 want, bool ball, float dt)
+    static Vector2 Steer(Vector2 vel, Vector2 want, bool ball, float dt, float sharp)
     {
-        float v = vel.Length(); if (v < .6f) return vel + Limit(want - vel, 17 * dt);
+        float v = vel.Length(); if (v < .6f) return vel + Limit(want - vel, 17 * sharp * dt);
         var f = vel / v; var side = new Vector2(-f.Y, f.X); float fast = Math.Clamp(v / 8.5f, 0, 1), along = Vector2.Dot(want, f) - v, across = Vector2.Dot(want, side);
-        float gain = Lerp(17, 6, fast), brake = ball ? 19 : 22, grip = Lerp(30, ball ? 15 : 18, fast);
+        float gain = Lerp(17, 6, fast), brake = ball ? 19 : 22, grip = Lerp(30, ball ? 15 : 18, fast); gain *= sharp; brake *= sharp; grip *= sharp;
         return vel + f * Math.Clamp(along, -brake * dt, gain * dt) + side * Math.Clamp(across, -grip * dt, grip * dt);
     }
     /// <summary>Metres covered by one full left-right running cycle. Rig uses the same number, so feet do not skate.</summary>
