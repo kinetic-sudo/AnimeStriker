@@ -54,7 +54,7 @@ void main() {
     else if (vS == 10 || vS == 11) { vec4 t = texture(uTex, vU); a = t.a * (vS == 10 ? 1.0 : .9); s.base = vS == 11 ? vec3(.012) : uHair.rgb * .45; s.rough = .8; }
     else if (vS == 12) { float in_ = smoothstep(.105, .150, vB.x); s.base = lin(texture(uTex, vU).rgb) * mix(vec3(.10, .05, .05), vec3(1.15), in_); s.rough = .45; s.ao = .15 + .7 * in_; s.wrap = vec3(.3 * in_); }
     else if (vS == 13) {
-        vec4 t = texture(uTex, vU); a = t.a; float l = dot(t.rgb, vec3(.35, .5, .15)), m = dot(textureLod(uTex, vU, 5.0).rgb, vec3(.35, .5, .15)); s.base = uHair.rgb * (.25 + .85 * pow(clamp(l / max(m, .06), .55, 1.8), 1.4)) * (.75 + .5 * noise(vec2(vU.x * 420.0, vU.y * 9.0)) * near + .25 * (1.0 - near)); s.rough = .72; s.f0 = vec3(.022); s.ao = .7; s.wrap = vec3(.2);
+        vec4 t = texture(uTex, vU); a = t.a; float l = dot(t.rgb, vec3(.35, .5, .15)), m = dot(textureLod(uTex, vU, 5.0).rgb, vec3(.35, .5, .15)); s.base = uHair.rgb * (.25 + .85 * pow(clamp(l / max(m, .06), .55, 1.8), 1.4)) * (.75 + .5 * noise(vec2(vU.x * 420.0, vU.y * 9.0)) * near + .25 * (1.0 - near)); s.base *= 1.0 - .62 * vM; s.rough = .72; s.f0 = vec3(.022); s.ao = .75 - .35 * vM; s.wrap = vec3(.2);
         vec3 T = normalize(dFdx(vP) * dFdy(vU.x) - dFdy(vP) * dFdx(vU.x) + 1e-9); T = normalize(T - n * dot(T, n)); vec3 h = normalize(v + uSunD); float th = dot(T, h), sp = pow(max(1.0 - th * th, 0.0), 40.0); tr = sp * max(dot(n, uSunD) + .2, 0.0) * .13 * (.4 + l) * (.4 + 1.2 * noise(vec2(vU.x * 420.0, vU.y * 9.0)));
         if (uCover > .5) a = smoothstep(.25, .6, a);
     } else { // ball: white panels with a dark, curved pattern and thin seams
