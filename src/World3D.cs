@@ -219,7 +219,7 @@ static unsafe class World3D
     {
         var k = Look.Of(d); string l = far ? "_1" : ""; void Skin(string n) { if (!depth) T("uTex", 0, Tex("skin_" + Look.Skins[k.Head] + ".jpg")); Go(meshes[n + l]); }
         if (!depth) { T("uCloth", 1, Tex("cloth_nor.jpg")); T("uText", 2, textTex); } else T("uTex", 0, Tex("face.png")); Go(meshes[(gk ? "KITGK" : "KIT") + l]); Skin(gk ? "LIMBSGK" : "LIMBS"); Skin("HEAD_" + k.Head);
-        if (!depth) { T("uTex", 0, Tex("face.png")); Go(meshes["FACE_" + k.Head + l]); } if (k.Mesh != null) { T("uTex", 0, Tex("hair_" + k.Mesh + ".png")); if (!depth) { U("uCover", far ? 1 : 0); GL.Disable(GL.CULL); } Go(meshes[$"HAIR_{k.Head}_{k.Mesh}"]); if (!depth) GL.Enable(GL.CULL); }
+        if (!depth) { T("uTex", 0, Tex("face.png")); Go(meshes["FACE_" + k.Head + l]); } if (k.Mesh != null) { T("uTex", 0, Tex("hair_" + (k.Mesh == "spike01" ? "short01" : k.Mesh) + ".png")); if (!depth) { U("uCover", far ? 1 : 0); GL.Disable(GL.CULL); } Go(meshes[$"HAIR_{k.Head}_{k.Mesh}"]); if (!depth) GL.Enable(GL.CULL); }
     }
     static Vector3 Mood(in Pose s, int mood) => mood == 2 || mood < 0 && s.Act == Act.Cheer ? new(.6f, 0, 0) : mood == 1 ? new(0, .55f, 0) : mood < 0 && s.Act is Act.Kick or Act.Slide or Act.Header or Act.Dive ? new(0, 1, 0) : new(0, mood < 0 ? Math.Clamp(s.Spd / 9, 0, .5f) : 0, 0);
     static Matrix4x4 spin = Matrix4x4.Identity; static Vector3 lastBall;
@@ -277,7 +277,7 @@ static unsafe class World3D
     public static void Bust(PlayerDef d, TeamDef t, Vector2 c, float s, int mood, bool gk, bool flip)
     {
         const int BW = 1200, BH = 1500; const float Tall = 1.5f, D = 3.2f; Rlgl.DrawRenderBatchActive(); int cut; GL.GetIntegerv(0xC11, &cut); GL.Disable(0xC11); bust ??= new(BW, BH, true, true); var keep = Stadium.Sky; Stadium.Sky = AnimeStriker.Sky.Sunset; Weather(); Stadium.Sky = keep; exposure = .62f; night = 1; // one key light from the side, two cool rim lights and a dark room
-        sunD = Vector3.Normalize(new Vector3(flip ? .95f : -.95f, -.72f, .70f)); sunC = new Vector3(1, .94f, .86f) * 6.2f; l2D[0] = Vector3.Normalize(new(flip ? -.9f : .9f, .45f, .35f)); l2D[1] = Vector3.Normalize(new(flip ? .8f : -.8f, .7f, .5f)); l2D[2] = Vector3.Normalize(new(flip ? -.6f : .6f, -.8f, .1f)); l2C = new Vector3(1.0f, 1.1f, 1.3f) * 2.2f; l2D[2] = l2D[1];
+        sunD = Vector3.Normalize(new Vector3(flip ? .95f : -.95f, -.72f, .70f)); sunC = new Vector3(1, .94f, .86f) * 6.2f; l2D[0] = Vector3.Normalize(new(flip ? -.9f : .9f, .45f, .35f)); l2D[1] = Vector3.Normalize(new(flip ? .8f : -.8f, .7f, .5f)); l2D[2] = Vector3.Normalize(new(flip ? -.6f : .6f, -.8f, .1f)); l2C = new Vector3(1.0f, 1.1f, 1.3f) * 1.3f; l2D[2] = l2D[1];
         var pose = new Pose { Face = -MathF.PI / 2 + (flip ? -.38f : .38f), Mix = 1, Pos = new(0, 0) }; Bones(pose); var h = Rig.Head; cam = new(h.X, h.Y - D, h.Z - .02f); float top = h.Z + .34f, mid = top - Tall / 2, k = 2 * D / Tall, kx = k * BH / BW; px = Tall / (D * BH);
         vp[0] = new(kx, 0, 0, -cam.X * kx); vp[3] = new(0, 1, 0, -cam.Y); vp[1] = new Vector4(0, 0, k, -cam.Z * k) + vp[3] * ((cam.Z - mid) * k / D); vp[2] = vp[3] * (20.1f / 19.9f); vp[2].W -= 2 * 20 * .1f / 19.9f;
         // its own small shadow, so the chin and sleeves shade the body
@@ -330,9 +330,9 @@ class Look
     public static Look Of(PlayerDef d)
     {
         if (all.TryGetValue(d, out var k)) return k; k = new(); int h = 0; foreach (char c in d.Name) h = h * 31 + c; h &= 0xffff; bool dark = d.Skin.R < 200, deep = d.Skin.R < 150; string[] jp = { "jp1", "jp2", "jp3", "jp4" }; k.Head = faces.TryGetValue(d.Name, out var f) ? f : deep ? "af1" : dark ? "in1" : jp[h % 4]; bool woman = k.Head.StartsWith("fe");
-        k.Mesh = d.Hair switch { Hair.Spiky => "short01", Hair.Swept => "short04", Hair.Long => woman ? "long01" : "ponytail01", Hair.Curly => h % 2 == 0 ? null : "short01", Hair.Tail => "ponytail01", _ => null };
+        k.Mesh = d.Hair switch { Hair.Spiky => "spike01", Hair.Swept => "short04", Hair.Long => woman ? "long01" : "ponytail01", Hair.Curly => h % 2 == 0 ? null : "short01", Hair.Tail => "ponytail01", _ => null };
         // keep the character's own hair colour, but as natural or dyed hair rather than paint
-        var c0 = new Vector3(d.HairCol.R, d.HairCol.G, d.HairCol.B) / 255; float l = Vector3.Dot(c0, new(.3f, .6f, .1f)), cold = Math.Clamp((c0.Z - c0.X) * 4, 0, 1); var g = Vector3.Lerp(new Vector3(l), c0, Gfx.Lerp(.82f, .62f, cold)) * (l > .7f ? .84f : Gfx.Lerp(.68f, .62f, cold)); k.HairCol = Vector3.Max(new Vector3(MathF.Pow(g.X, 2.2f), MathF.Pow(g.Y, 2.2f), MathF.Pow(g.Z, 2.2f)) * .8f, new Vector3(.006f, .005f, .005f));
-        var e = new Vector3(d.Eye.R, d.Eye.G, d.Eye.B) / 255; k.Eye = Vector3.Lerp(new(.10f, .045f, .02f), new Vector3(MathF.Pow(e.X, 2.2f), MathF.Pow(e.Y, 2.2f), MathF.Pow(e.Z, 2.2f)) * .75f, .8f); k.Tone = new Vector3(1, .985f, .97f) * (.92f + .12f * (h % 7) / 6f); k.Beard = woman || h % 5 < 2 ? 0 : .10f + .5f * (h % 11) / 10f * (dark ? 1 : .6f); return all[d] = k;
+        var c0 = new Vector3(d.HairCol.R, d.HairCol.G, d.HairCol.B) / 255; float l = Vector3.Dot(c0, new(.3f, .6f, .1f)); var g = Vector3.Lerp(new Vector3(l), c0, .94f) * (l > .7f ? .88f : .84f); k.HairCol = Vector3.Max(new Vector3(MathF.Pow(g.X, 2.2f), MathF.Pow(g.Y, 2.2f), MathF.Pow(g.Z, 2.2f)) * .8f, new Vector3(.006f, .005f, .005f));
+        var e = new Vector3(d.Eye.R, d.Eye.G, d.Eye.B) / 255; k.Eye = Vector3.Lerp(new(.10f, .045f, .02f), new Vector3(MathF.Pow(e.X, 2.2f), MathF.Pow(e.Y, 2.2f), MathF.Pow(e.Z, 2.2f)) * 1.1f, .92f); k.Tone = new Vector3(1, .985f, .97f) * (.92f + .12f * (h % 7) / 6f); k.Beard = woman || h % 5 < 2 ? 0 : .10f + .5f * (h % 11) / 10f * (dark ? 1 : .6f); return all[d] = k;
     }
 }
