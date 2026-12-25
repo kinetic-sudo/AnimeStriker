@@ -51,7 +51,7 @@ static class Rig
     static void Add(string name, float frame, float w, bool loop, float stride = 0)
     {
         if (w <= .001f) return; var c = clips[name]; if (loop) frame = (frame % c.N + c.N) % c.N; else frame = Math.Clamp(frame, 0, c.N - 1.001f); int i = (int)frame, j = loop ? (i + 1) % c.N : i + 1; float f = frame - i, k = stride > 0 ? Math.Clamp(stride / (c.Stride * Leg), .7f, 1.5f) : 1;
-        for (int p = 0; p < Pts; p++) { var v = Vector3.Lerp(c.P[i * Pts + p], c.P[j * Pts + p], f); if (p is >= KnA and < ToA + 2) v.X *= 1 + (k - 1) * (p < AnA ? .6f : 1); Q[p] += v * (w * Leg); }
+        for (int p = 0; p < Pts; p++) { var v = Vector3.Lerp(c.P[i * Pts + p], c.P[j * Pts + p], f); if (p is KnA or KnA + 1) v.X *= 1 + (k - 1) * .6f; else if (p is >= AnA and < ToA + 2) { int a = p >= ToA ? p - 2 : p; v.X += (k - 1) * float.Lerp(c.P[i * Pts + a].X, c.P[j * Pts + a].X, f); } Q[p] += v * (w * Leg); }
     }
     static float Ramp(float a, float b, float x) => Math.Clamp((x - a) / (b - a), 0, 1);
     static void Recorded(in Pose s)
@@ -63,7 +63,7 @@ static class Rig
         // sprinting: lean in, lift the knees, drive the arms
         float sp = Ramp(4.5f, 8, v) * m, lean = .16f * sp + (s.Act == Act.Sad ? .16f : s.Act == Act.Stagger ? MathF.Sin(MathF.Min(s.ActT * 5, 3.1f)) * .4f : 0); var o = Q[Pel];
         for (int p = 0; p < Pts; p++) if (p is Nek or Hed or >= ShA and < HiA or 17) { var d = Q[p] - o; float c = MathF.Cos(lean), n = MathF.Sin(lean); Q[p] = o + new Vector3(d.X * c + d.Z * n, d.Y, d.Z * c - d.X * n); }
-        for (int i = 0; i < 2; i++) { float lift = MathF.Max(0, Q[KnA + i].X - o.X) * .28f * sp; Q[KnA + i].Z += lift; Q[AnA + i].Z += lift; Q[ToA + i].Z += lift; var sh = Q[ShA + i]; Q[ElA + i].X += (Q[ElA + i].X - sh.X) * .35f * sp; Q[HaA + i].X += (Q[ElA + i].X - sh.X) * .3f * sp; Q[HaA + i].Z += .10f * sp; }
+        for (int i = 0; i < 2; i++) { float lift = MathF.Max(0, Q[KnA + i].X - o.X) * .28f * sp * Ramp(.13f, .30f, Q[AnA + i].Z); Q[KnA + i].Z += lift; Q[AnA + i].Z += lift; Q[ToA + i].Z += lift; var sh = Q[ShA + i]; Q[ElA + i].X += (Q[ElA + i].X - sh.X) * .35f * sp; Q[HaA + i].X += (Q[ElA + i].X - sh.X) * .3f * sp; Q[HaA + i].Z += .10f * sp; }
         if (s.Act == Act.Cheer) for (int i = 0; i < 2; i++) { float sd = i == 0 ? -1 : 1, w = Ease(s.ActT * 3), b = MathF.Sin(Time * 7) * .05f; Q[ElA + i] = Vector3.Lerp(Q[ElA + i], Q[ShA + i] + new Vector3(.02f, sd * .27f, .05f + b), w); Q[HaA + i] = Vector3.Lerp(Q[HaA + i], Q[ShA + i] + new Vector3(.08f, sd * .52f, .14f + b), w); }
         if (s.Act == Act.Sad) { var h = Q[Hed] - Q[Nek]; float w = Ease(s.ActT * 2); Q[17] += new Vector3(.10f, 0, -.03f) * w; Q[Hed] = Q[Nek] + h + new Vector3(.05f, 0, -.02f) * w; }
         if (s.Hold) for (int i = 0; i < 2; i++) { float sd = i == 0 ? -1 : 1; Q[ElA + i] = Q[ShA + i] + new Vector3(.08f, sd * .05f, -.26f); Q[HaA + i] = Q[ElA + i] + new Vector3(.24f, -sd * .10f, .05f); }
@@ -132,7 +132,7 @@ static class Rig
     {
         Solve(s); var U = Vector3.UnitZ; var L = Vector3.UnitY; var hipL = Vector3.Normalize(J[HiA + 1] - J[HiA]); var shL = Vector3.Normalize(J[ShA + 1] - J[ShA]); var spine = Vector3.Normalize(J[Nek] - J[Pel]); var legs = Vector3.Normalize(J[HiA] + J[HiA + 1] - J[KnA] - J[KnA + 1] + new Vector3(0, 0, 1e-3f));
         var restSpine = M3.Along(rest[3] - rest[0], L); rot[0] = M3.Turn(M3.I, M3.Along(spine * .7f + legs * .3f, hipL)); rot[2] = M3.Turn(restSpine, M3.Along(spine, shL)); rot[1] = M3.Mid(rot[0], rot[2], .5f); rot[4] = M3.Turn(M3.I, M3.Along(up, Vector3.Cross(up, fwd))); rot[3] = M3.Mid(rot[2], rot[4], .5f);
-        at[0] = J[Pel]; Vector3 From(int b, int parent) => at[parent] + rot[parent].On(rest[b] - rest[parent]); at[1] = From(1, 0); at[2] = From(2, 1); at[3] = From(3, 2); at[4] = From(4, 3); var chest = rot[2];
+        at[0] = J[Pel]; bool real = s.Act is Act.None or Act.Kick or Act.Stagger or Act.Sad or Act.Cheer; if (real) Settle(hipL); Vector3 From(int b, int parent) => at[parent] + rot[parent].On(rest[b] - rest[parent]); at[1] = From(1, 0); at[2] = From(2, 1); at[3] = From(3, 2); at[4] = From(4, 3); var chest = rot[2];
         for (int i = 0; i < 2; i++)
         {
             float sd = i == 0 ? -1 : 1; Vector3 ua = Vector3.Normalize(J[ElA + i] - J[ShA + i]), fa = Vector3.Normalize(J[HaA + i] - J[ElA + i]);
@@ -141,16 +141,33 @@ static class Rig
             // the elbow's hinge sets how far the arm is twisted
             var hr = Vector3.Normalize(Vector3.Cross(rest[9 + i] - rest[7 + i], rest[11 + i] - rest[9 + i])); var cr = Vector3.Cross(ua, fa); float bend = cr.Length(); var fall = -chest.Y + chest.Z * (sd * Math.Clamp(MathF.Abs(Vector3.Dot(ua, chest.Y)) - .6f, 0, 1)); var hn = Vector3.Normalize(cr * MathF.Min(1, bend * 3) + fall * (.35f * (1 - MathF.Min(1, bend * 1.6f)) + .02f));
             rot[7 + i] = M3.Turn(M3.Along(rest[7 + i] - rest[9 + i], hr), M3.Along(-ua, hn)); at[9 + i] = From(9 + i, 7 + i); rot[9 + i] = M3.Turn(M3.Along(rest[9 + i] - rest[11 + i], hr), M3.Along(-fa, hn)); at[11 + i] = From(11 + i, 9 + i); rot[11 + i] = rot[9 + i];
-            at[13 + i] = From(13 + i, 0); Vector3 th = J[HiA + i] - J[KnA + i], sn = J[KnA + i] - J[AnA + i]; rot[13 + i] = M3.Turn(M3.Along(rest[13 + i] - rest[15 + i], L), M3.Along(th, hipL)); at[15 + i] = From(15 + i, 13 + i); rot[15 + i] = M3.Turn(M3.Along(rest[15 + i] - rest[17 + i], L), M3.Along(sn, hipL)); at[17 + i] = From(17 + i, 15 + i);
+            at[13 + i] = From(13 + i, 0); if (real) Reach(i); Vector3 th = J[HiA + i] - J[KnA + i], sn = J[KnA + i] - J[AnA + i]; rot[13 + i] = M3.Turn(M3.Along(rest[13 + i] - rest[15 + i], L), M3.Along(th, hipL)); at[15 + i] = From(15 + i, 13 + i); rot[15 + i] = M3.Turn(M3.Along(rest[15 + i] - rest[17 + i], L), M3.Along(sn, hipL)); at[17 + i] = From(17 + i, 15 + i);
             var ft = Vector3.Normalize(J[ToA + i] - J[AnA + i]); rot[17 + i] = M3.Turn(M3.Along(rest[19 + i] - rest[17 + i], L), M3.Along(ft, hipL)); at[19 + i] = From(19 + i, 17 + i);
             // toes stay flat while the heel comes up
             var fx = rot[17 + i].On(Vector3.UnitX); float down = Math.Clamp(-fx.Z, 0, .7f); rot[19 + i] = down > .02f && s.Act is Act.None or Act.Kick or Act.Cheer or Act.Sad ? M3.Along(Vector3.Cross(Vector3.Normalize(fx + new Vector3(0, 0, down * .8f)), rot[17 + i].Y), rot[17 + i].Y) : rot[17 + i];
         }
         // stand on the grass: the lowest point of the two boots decides the height
         float low = 9; for (int i = 0; i < 2; i++) { var heel = at[17 + i] + rot[17 + i].On(new Vector3(-.045f, 0, -rest[17 + i].Z)); var ball = at[19 + i] + rot[17 + i].On(new Vector3(0, 0, -rest[19 + i].Z)); low = MathF.Min(low, MathF.Min(heel.Z, ball.Z)); }
-        float air = s.Act switch { Act.Slide or Act.Fall or Act.Dive => MathF.Max(0, -low), Act.Header => J[Pel].Z - .97f - low + (.97f - J[Pel].Z) + Lift, _ => -low + Lift }; if (s.Act == Act.None && s.Spd > 3.2f) air += MathF.Max(0, MathF.Cos(s.Run * 2 + 1.9f)) * .045f * Ramp(3.2f, 6, s.Spd);
+        float air = real ? 0 : s.Act switch { Act.Slide or Act.Fall or Act.Dive => MathF.Max(0, -low), Act.Header => J[Pel].Z - .97f - low + (.97f - J[Pel].Z) + Lift, _ => -low + Lift };
         var o = new Vector3(s.Pos, 0); Head = (at[4] + new Vector3(0, 0, air)) * Big;
         for (int b = 0; b < Count; b++) { ref var r = ref rot[b]; var t = at[b] - r.On(rest[b]) + new Vector3(0, 0, air); m[b * 3] = new(r.X.X * Big, r.Y.X * Big, r.Z.X * Big, t.X * Big + o.X); m[b * 3 + 1] = new(r.X.Y * Big, r.Y.Y * Big, r.Z.Y * Big, t.Y * Big + o.Y); m[b * 3 + 2] = new(r.X.Z * Big, r.Y.Z * Big, r.Z.Z * Big, t.Z * Big + o.Z); }
+    }
+    static float Thigh => Vector3.Distance(rest[13], rest[15]); static float Shin => Vector3.Distance(rest[15], rest[17]);
+    /// <summary>Puts each ankle at the height that rests its boot on the grass, then lowers the hips if a leg would be too short to get there.</summary>
+    static void Settle(Vector3 hipL)
+    {
+        float reach = (Thigh + Shin) * .995f, drop = 0; for (int i = 0; i < 2; i++)
+        {
+            var r = M3.Turn(M3.Along(rest[19 + i] - rest[17 + i], Vector3.UnitY), M3.Along(Vector3.Normalize(J[ToA + i] - J[AnA + i]), hipL)); float under = MathF.Min(r.On(new Vector3(-.045f, 0, -rest[17 + i].Z)).Z, (r.On(rest[19 + i] - rest[17 + i]) + r.On(new Vector3(0, 0, -rest[19 + i].Z))).Z);
+            float sole = J[AnA + i].Z + under, z = sole <= 0 ? 0 : sole * Ramp(0, .022f, sole); J[ToA + i].Z += z - sole; J[AnA + i].Z += z - sole; var hip = at[0] + rot[0].On(rest[13 + i] - rest[0]); var d = J[AnA + i] - hip; float flat = MathF.Min(d.X * d.X + d.Y * d.Y, reach * reach * .9f); drop = MathF.Max(drop, -d.Z - MathF.Sqrt(reach * reach - flat));
+        }
+        at[0].Z -= drop;
+    }
+    /// <summary>Bends hip and knee so that the ankle ends up exactly where the recording has it.</summary>
+    static void Reach(int i)
+    {
+        float a = Thigh, b = Shin; var h = at[13 + i]; var d = J[AnA + i] - h; float l = Math.Clamp(d.Length(), .25f, (a + b) * .999f); var u = Vector3.Normalize(d); var k = J[KnA + i] - J[HiA + i]; k -= u * Vector3.Dot(k, u); var f = new Vector3(fwd.X, fwd.Y, 0); f -= u * Vector3.Dot(f, u); k = Vector3.Normalize(k + f * .06f);
+        float x = (a * a - b * b + l * l) / (2 * l); J[HiA + i] = h; J[KnA + i] = h + u * x + k * MathF.Sqrt(MathF.Max(0, a * a - x * x)); J[AnA + i] = h + u * l;
     }
     static float Lift; // how far the current action has left the ground
     /// <summary>Where the head ended up in the last pose given to Bones, relative to the player.</summary>

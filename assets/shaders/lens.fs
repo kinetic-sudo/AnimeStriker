@@ -10,5 +10,5 @@ void main() {
         else { vec3 b = (texture(uTex, vU + vec2(px.x, 0)).rgb + texture(uTex, vU - vec2(px.x, 0)).rgb + texture(uTex, vU + vec2(0, px.y)).rgb + texture(uTex, vU - vec2(0, px.y)).rgb) * .25; c = max(c + clamp((c - b) * .35, -.12 * c - .01, .12 * c + .01), 0.0); }
         c *= mix(1.0, texture(uAO, vU).r, .9); c += texture(uGlowT, vU).rgb * uGrade.y; vec2 q = vU - .5; c *= 1.0 - uGrade.z * dot(q, q) * 1.5;
     } else c /= max(t.a, .001);
-    c = film(c * uGrade.x); c = pow(c, vec3(1.0 / 2.2)); float l = dot(c, vec3(.3, .6, .1)); c = mix(vec3(l), c, 1.06); c += (hash(gl_FragCoord.xy + fract(uTime) * 91.0) - .5) * .014; c = mix(c, vec3(1), uGrade.w); o = vec4(c, uCut < .5 ? 1.0 : t.a);
+    c = film(c * uGrade.x); c = pow(c, vec3(1.0 / 2.2)); float l = dot(c, vec3(.3, .6, .1)); c = mix(vec3(l), c, .96); c = mix(c, c * c * (3.0 - 2.0 * c), .22); /* a little less colour and a little more contrast, as television cameras are set */ c += (hash(gl_FragCoord.xy + fract(uTime) * 91.0) - .5) * .014; c = mix(c, vec3(1), uGrade.w); o = vec4(c, uCut < .5 ? 1.0 : t.a);
 }
